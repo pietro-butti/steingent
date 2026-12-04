@@ -1,0 +1,9 @@
+name = "BDIO"
+uuid = "375f315e-f2c4-11e9-2ef9-134f02f79e27"
+authors = ["Alberto Ramos <alberto.ramos@cern.ch>"]
+version = "0.1.0"
+
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+Nettle = "49dea1ee-f6fa-5aa6-9a11-8816cee7d4b9"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"

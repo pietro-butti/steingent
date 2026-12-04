@@ -1,0 +1,5 @@
+[deps]
+ADerrors = "5e92007d-7bf1-471c-8ceb-4591b8b567a9"
+BDIO = "375f315e-f2c4-11e9-2ef9-134f02f79e27"
+FormalSeries = "a55ae9b5-0907-4af6-81ab-c6ed2f8e0777"
+Lattice = "d3735f9f-9cdb-4984-9fa1-47b4d39f9b75"

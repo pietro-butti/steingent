@@ -10,10 +10,11 @@
 #   plaq_g = ‖∇S‖²/(4βV)         uses `grad_action!`
 #   plaq_h = vᵀHv/(4βV)          uses `hvp!` (v = random ±1 field)
 
-using Lattice, ADerrors, Printf, Statistics
+using Lattice, ADerrors, Printf, Statistics, Serialization
 
-datadir = length(ARGS) >= 1 ? ARGS[1] : "src/mc/data/g0"
-outfile = length(ARGS) >= 2 ? ARGS[2] : nothing
+worker  = length(ARGS) >= 1 && ARGS[1] == "--group"
+datadir = !worker && length(ARGS) >= 1 ? ARGS[1] : "src/mc/data/g0"
+outfile = !worker && length(ARGS) >= 2 ? ARGS[2] : nothing
 reffile = normpath(joinpath(@__DIR__, "..", "..", "reference", "u1_exact.md"))
 
 # ---------------------------------------------------------------- exact values
@@ -40,14 +41,9 @@ end
 exact = read_exact(reffile)
 
 # ---------------------------------------------------------------- ensembles
-files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(datadir; join = true)))
-isempty(files) && error("no ensemble files in $datadir")
-groups = Dict{Tuple{Int,Float64,String},Vector{Tuple{Dict,Dict}}}()
-for f in files
-    meta, obs = load_ensemble(f)
-    meta["L1"] == meta["L2"] || continue
-    push!(get!(groups, (meta["L1"], meta["beta"], meta["algorithm"]), Tuple{Dict,Dict}[]), (meta, obs))
-end
+# ADerrors keeps every primary observable (and its Fourier transform) in a global workspace for the lifetime
+# of the process: 56 ensembles of 10^6 measurements do not fit in memory. So every (L, beta, algorithm) group
+# is analysed in its own Julia process (`--group` mode below), which returns its rows to the main process.
 
 # value(error) with two digits of the error
 function fmt(v, e)
@@ -75,20 +71,34 @@ struct Row
 end
 pull(r::Row) = r.err > 0 ? (r.val - r.exact) / r.err : NaN        # no error estimate (e.g. frozen charge): no pull
 
-rows = Row[]; info = Dict{Tuple{Int,Float64,String},String}(); runs = String[]
-for key in sort(collect(keys(groups)))
-    L, β, alg = key; reps = groups[key]; V = L^2; ex = exact[(L, β)]
+group_key(meta) = (meta["L1"], meta["beta"], meta["algorithm"])
+
+# rows, run information and commands of one group
+function analyse_group(files, key)
+    L, β, alg = key; V = L^2; ex = exact[(L, β)]
+    reps = [load_ensemble(f) for f in files]
     tag = "L$(L)_b$(β)_$(alg)"
     m1 = reps[1][1]
-    info[key] = @sprintf("%d x %d | %d | %.4f | %.4f | %.3f | %.4f", length(reps), m1["n_traj"], m1["n_md"], m1["eps"],
-                         mean(m["acceptance"] for (m, _) in reps), mean(m["grad_evals_per_traj"] for (m, _) in reps),
-                         mean(m["instanton_acceptance"] for (m, _) in reps))
-    for (m, _) in reps
-        push!(runs, string("`", m["command"], "` (code ", m["code_version"], ", ", round(m["seconds"], digits = 1), " s)"))
-    end
+    info = @sprintf("%d x %d | %d | %.4f | %.4f | %.3f | %.4f", length(reps), m1["n_traj"], m1["n_md"], m1["eps"],
+                    mean(m["acceptance"] for (m, _) in reps), mean(m["grad_evals_per_traj"] for (m, _) in reps),
+                    mean(m["instanton_acceptance"] for (m, _) in reps))
+    runs = [string("`", m["command"], "` (code ", m["code_version"], ", ", round(m["seconds"], digits = 1), " s)") for (m, _) in reps]
+    # Nearly frozen topological charge (some replica changes Q, but fewer than 200 times): the autocorrelation
+    # time is comparable to the run length, the Γ-method has no usable window (and its window search takes
+    # hours). Then the error is taken from the scatter of the replica means and τ_int is not quoted.
+    nQ = [count(!iszero, diff(round.(o["Q"]))) for (_, o) in reps]
+    frozen = any(n -> 0 < n < 200, nQ)
+    info *= frozen ? @sprintf(" | Q changes per seed: %s; errors from the scatter of the %d seeds", join(nQ, ", "), length(reps)) :
+                     @sprintf(" | Q changes per seed: %d to %d", minimum(nQ), maximum(nQ))
+    rows = Tuple[]
     function add(name, exval, f, g = identity)
-        v, e, τ = estimate(reps, tag, f, g)
-        push!(rows, Row(L, β, alg, name, v, e, exval, τ))
+        if frozen
+            x = [g((mean(v) for v in f(o))...) for (_, o) in reps]
+            v, e, τ = mean(x), std(x) / sqrt(length(x)), NaN
+        else
+            v, e, τ = estimate(reps, tag, f, g)
+        end
+        push!(rows, (L, β, alg, name, v, e, exval, τ))
     end
     add("plaq (action)", ex.plaq, o -> (o["plaq"],))
     add("plaq (gradient)", ex.plaq, o -> (o["plaq_g"],))
@@ -97,6 +107,36 @@ for key in sort(collect(keys(groups)))
     add("W(A=4)", ex.W4, o -> (o["W22"],))
     add("chi_t", ex.chi, o -> (round.(o["Q"]) .^ 2 ./ V,))
     add("du/dbeta", ex.dplaq, o -> (o["plaq"] .^ 2, o["plaq"]), (p2, p) -> V * (p2 - p * p))
+    return rows, info, runs
+end
+
+if worker
+    # ARGS: --group <result file> <ensemble files...>
+    files = ARGS[3:end]
+    key = group_key(load_ensemble(files[1])[1])
+    serialize(ARGS[2], analyse_group(files, key))
+    exit(0)
+end
+
+files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(datadir; join = true)))
+isempty(files) && error("no ensemble files in $datadir")
+groups = Dict{Tuple{Int,Float64,String},Vector{String}}()
+for f in files
+    meta = load_ensemble(f)[1]
+    meta["L1"] == meta["L2"] || continue
+    push!(get!(groups, group_key(meta), String[]), f)
+end
+
+keys_sorted = sort(collect(keys(groups)))
+results = asyncmap(keys_sorted; ntasks = 3) do key
+    tmp = tempname()
+    run(`$(Base.julia_cmd()) --project=$(Base.active_project()) $(@__FILE__) --group $tmp $(groups[key])`)
+    r = deserialize(tmp); rm(tmp)
+    r
+end
+rows = Row[]; info = Dict{Tuple{Int,Float64,String},String}(); runs = String[]
+for (key, (rws, inf, rns)) in zip(keys_sorted, results)
+    append!(rows, [Row(t...) for t in rws]); info[key] = inf; append!(runs, rns)
 end
 
 # ---------------------------------------------------------------- report
@@ -115,8 +155,8 @@ function table(io, title, alg_filter, names; show_inf = false)
     println(io, "| L | beta | algorithm | quantity | value | exact (torus) |", show_inf ? " I1/I0 (inf. vol.) |" : "", " pull | tau_int |")
     println(io, "|---|---|---|---|---|---|", show_inf ? "---|" : "", "---|---|")
     for r in sel
-        @printf(io, "| %d | %s | %s | %s | %s | %.10g |%s %s | %.2f |\n", r.L, r.β, r.alg, r.name, fmt(r.val, r.err), r.exact,
-                !show_inf ? "" : startswith(r.name, "plaq") ? @sprintf(" %.10g |", exact[(r.L, r.β)].inf) : " |", isfinite(pull(r)) ? @sprintf("%+.2f", pull(r)) : "n/a", r.τ)
+        @printf(io, "| %d | %s | %s | %s | %s | %.10g |%s %s | %s |\n", r.L, r.β, r.alg, r.name, fmt(r.val, r.err), r.exact,
+                !show_inf ? "" : startswith(r.name, "plaq") ? @sprintf(" %.10g |", exact[(r.L, r.β)].inf) : " |", isfinite(pull(r)) ? @sprintf("%+.2f", pull(r)) : "n/a", isfinite(r.τ) ? @sprintf("%.2f", r.τ) : "n/a (frozen)")
     end
     println(io)
     for n in names
@@ -132,8 +172,8 @@ table(io, "Other observables on the same ensembles (not part of G0)", ==("hmc+in
 table(io, "Control: HMC alone (no instanton update)", ==("hmc"), vcat(plaqs, ["chi_t"]); show_inf = true)
 
 println(io, "## Runs\n")
-println(io, "| L | beta | algorithm | seeds x trajectories | n_md | eps | acceptance | gradient evaluations per trajectory | instanton acceptance |")
-println(io, "|---|---|---|---|---|---|---|---|---|")
+println(io, "| L | beta | algorithm | seeds x trajectories | n_md | eps | acceptance | gradient evaluations per trajectory | instanton acceptance | note |")
+println(io, "|---|---|---|---|---|---|---|---|---|---|")
 for key in sort(collect(keys(info)))
     println(io, "| ", key[1], " | ", key[2], " | ", key[3], " | ", info[key], " |")
 end

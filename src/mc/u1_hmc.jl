@@ -22,7 +22,7 @@ B  = geti("B", 0)
 function code_version()
     root = normpath(joinpath(@__DIR__, "..", ".."))
     try
-        hash  = readchomp(`git -C $root rev-parse --short HEAD`)
+        hash  = String(readchomp(`git -C $root rev-parse --short HEAD`))
         dirty = !isempty(readchomp(`git -C $root status --porcelain -- src/mc`))
         return dirty ? hash * "-dirty" : hash
     catch

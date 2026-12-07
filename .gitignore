@@ -2,3 +2,6 @@ data/
 *.jld2
 *.bdio
 .DS_Store
+__pycache__/
+*.nbc
+*.nbi

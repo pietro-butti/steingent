@@ -39,4 +39,7 @@ module U1
     include("U1_run.jl")
         export run_hmc
 
+    include("U1_generate.jl")
+        export generate_configs
+
 end

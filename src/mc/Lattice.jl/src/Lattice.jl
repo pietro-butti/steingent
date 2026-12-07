@@ -34,7 +34,7 @@ module Lattice
         export plaquette, wilson_loop, topological_charge, wrap!, gauge_transform!
         export hamiltonian, smd_step!, hmc_trajectory!, instanton_hit!
         export config_name, save_config, load_config, save_ensemble, load_ensemble
-        export run_hmc
+        export run_hmc, generate_configs
 
     # include("GaugeFields/GaugeFields.jl")
     #     using .GaugeFields

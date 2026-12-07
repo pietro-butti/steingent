@@ -557,4 +557,53 @@ end
     @test obs_b["plaq"] == obs["plaq"]
 end
 
+@testset "generate_configs and the command-line program u1_main.jl" begin
+    common = (L1 = 4, L2 = 4, B1 = 2, B2 = 2, beta = 2.0, seed = 7, integrator = "omf2", accept_reject = true,
+              instanton = true, start = "cold", n_therm = 200, n_skip = 10, verbose = false)
+    exact = torus_plaquette(2.0, 16)
+    for (alg, eps, n_md, gamma) in (("hmc", 0.2, 5, Inf), ("smd", 0.25, 4, 0.5))
+        dir = mktempdir()
+        meta, obs = generate_configs(; common..., algorithm = alg, eps = eps, n_md = n_md, gamma = gamma, n_conf = 2000, outdir = dir)
+        @test length(readdir(dir)) == 2001
+        m, e = binned(obs["plaq"])
+        println("  generate_configs $alg: plaq = ", m, " ± ", e, "   exact ", exact, "   pull ", (m - exact) / e, "   acceptance ", meta["acceptance"])
+        @test abs(m - exact) < 4e
+        @test meta["grad_evals_per_update"] == (alg == "hmc" ? 2 * n_md + 1 : 3 * n_md)
+        lat = Grid{2}((4, 4), (2, 2))
+        θ, cm = load_config(joinpath(dir, "u1_L4x4_b2.0_s7_002000.jld2"), lat)
+        @test plaquette(θ, lat) ≈ obs["plaq"][end] atol = 1e-13
+        @test cm["index"] == 2000 && cm["algorithm"] == alg * "+instanton" && cm["gamma"] == gamma && cm["eps"] == eps
+        @test all(x -> -π < x <= π, θ.conf)
+    end
+    @test_throws ArgumentError generate_configs(; common..., algorithm = "hmc", eps = 0.2, n_md = 5, gamma = 0.5, n_conf = 1, outdir = mktempdir())
+    @test_throws ArgumentError generate_configs(; common..., B1 = 3, algorithm = "hmc", eps = 0.2, n_md = 5, gamma = Inf, n_conf = 1, outdir = mktempdir())
+
+    # command line: same flags, same seed -> identical files; continuation from a file; errors
+    main = joinpath(@__DIR__, "..", "u1_main.jl")
+    jl(args) = `$(Base.julia_cmd()) --project=$(Base.active_project()) $main $args`
+    base = ["--L", "4", "--B", "2", "--beta", "2.0", "--seed", "3", "--algorithm", "smd", "--gamma=0.5", "--integrator", "omf2",
+            "--eps", "0.25", "--n-md", "4", "--accept-reject", "true", "--instanton", "false", "--n-therm", "10",
+            "--n-conf", "3", "--n-skip", "2", "--verbose", "false"]
+    d1 = mktempdir(); d2 = mktempdir(); d3 = mktempdir()
+    run(pipeline(jl(vcat(base, ["--start", "cold", "--outdir", d1])), stdout = devnull))
+    run(pipeline(jl(vcat(base, ["--start", "cold", "--outdir", d2])), stdout = devnull))
+    @test readdir(d1) == ["u1_L4x4_b2.0_s3_000001.jld2", "u1_L4x4_b2.0_s3_000002.jld2", "u1_L4x4_b2.0_s3_000003.jld2", "u1_L4x4_b2.0_s3_ens.jld2"]
+    lat = Grid{2}((4, 4), (2, 2))
+    θ1, m1 = load_config(joinpath(d1, "u1_L4x4_b2.0_s3_000003.jld2"), lat)
+    θ2, _  = load_config(joinpath(d2, "u1_L4x4_b2.0_s3_000003.jld2"), lat)
+    @test θ1.conf == θ2.conf
+    for key in ("beta", "L1", "L2", "B1", "B2", "bc", "algorithm", "integrator", "gamma", "eps", "n_md", "seed",
+                "code_version", "acceptance", "n_therm", "n_skip", "command")
+        @test haskey(m1, key)
+    end
+    run(pipeline(jl(vcat(base, ["--start", joinpath(d1, "u1_L4x4_b2.0_s3_000003.jld2"), "--outdir", d3])), stdout = devnull))
+    @test length(readdir(d3)) == 4
+    bad(args) = !success(pipeline(jl(args), stdout = devnull, stderr = devnull))
+    @test bad(base)                                                        # --start and --outdir missing
+    @test bad(vcat(base, ["--start", "cold", "--outdir", d1]))               # would overwrite an existing ensemble
+    @test bad(vcat(base, ["--start", "cold", "--outdir", d3, "--tau", "1"]))    # unknown flag
+    @test bad(vcat(replace(base, "smd" => "hmc"), ["--start", "cold", "--outdir", d3]))   # gamma with hmc
+    @test bad(vcat(replace(base, "0.25" => "abc"), ["--start", "cold", "--outdir", d3]))  # not a number
+end
+
 end

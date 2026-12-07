@@ -27,6 +27,15 @@ module Lattice
         export Phi4_params, action_krnl!, compute_action!, force_krnl!, compute_force!, Phi4_workspace, leapfrog!, HMC!
         export conf_to_pic, pic_to_conf, pic_to_conf!
 
+    include("U1/U1.jl")
+        using .U1
+        export zeroth, wrap, cold!, hot!, U1Workspace
+        export plaquette_angles!, action, grad_action!, hvp!, source, grad_source!
+        export plaquette, wilson_loop, topological_charge, wrap!, gauge_transform!
+        export hamiltonian, smd_step!, hmc_trajectory!, instanton_hit!
+        export config_name, save_config, load_config, save_ensemble, load_ensemble
+        export run_hmc
+
     # include("GaugeFields/GaugeFields.jl")
     #     using .GaugeFields
     #     export GaugeField, heatup!

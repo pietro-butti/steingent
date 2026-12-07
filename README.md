@@ -40,6 +40,9 @@ Does the tangent estimator stay usable as β grows, and which dynamics
     ledger/     MASTER.md, A.md, B.md, C.md, D.md, requests.md
     docs/       summary.md, theories.md, conventions.md
     reference/  exact values (tables + script)
-    src/mc/     Monte Carlo (B only)
+    vendor/     pre-existing dependencies, read-only (see vendor/VENDOR.md)
+    src/mc/     Monte Carlo (B only); Lattice.jl lives in src/mc/Lattice.jl
     src/est/    estimators (C only)
     results/    one folder per trial: spec, command, table, plot
+
+Language: Julia 1.11 (see `Manifest.toml`). Baseline of pre-existing code: git tag `pre-existing`.

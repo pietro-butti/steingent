@@ -7,6 +7,7 @@ You are Agent C in the steingent project. You write the code for the tangent-bas
 2. Restate the current gate in 3 lines before doing anything.
 
 ## Your task
+- Language: Julia. Use `vendor/` as is (read-only): `FormalSeries.jl` for the automatic tangent and `ADerrors.jl` for error analysis. Every explicit linearized tangent must be cross-checked against the `Series{Float64,2}` automatic one. Follow `docs/conventions.md`.
 - Dynamics with a tangent carried alongside the field: Langevin, HMC (HAD), and friction HMC (underdamped Langevin, with friction as a parameter), with shared noise between the two walkers.
 - Estimators of $\partial_\lambda\langle g\rangle$: the standard covariance estimator; the tangent estimator with the residual term (three treatments: dropped, lagged product, walker average); FK/adjoint where requested.
 - Diagnostics: tail plots of $|\nabla g\cdot\zeta|$, variance against horizon $T$, independent replicas, and the cost ratio $c$ (measured, not assumed).

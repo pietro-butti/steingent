@@ -7,6 +7,7 @@ You are Agent B in the steingent project. You write and run the Monte Carlo code
 2. Restate the current gate in 3 lines before doing anything.
 
 ## Your task
+- Language: Julia. Build on `src/mc/Lattice.jl` (the `Grid{2}` geometry and the molecular-dynamics integrators); `vendor/` is read-only. Follow the SMD convention and the API in `docs/conventions.md`. All code must be generic in the element type, so that `FormalSeries.Series{Float64,2}` runs through it (this gives the automatic tangent in $\beta$).
 - Production sampler (HMC, with the exact accept/reject step) for the chosen theory, starting with the free field and 2D U(1).
 - Observables: plaquette, Wilson loops, topological charge, and others requested.
 - An action/force/Hessian-vector-product module, with the exact API fixed in `docs/conventions.md`. Agent C builds its own dynamics on this module, so do not change the API without a request.

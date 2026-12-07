@@ -1,0 +1,4 @@
+data/
+*.jld2
+*.bdio
+.DS_Store

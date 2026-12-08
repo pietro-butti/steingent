@@ -50,6 +50,12 @@ Code version and full command are stored in every ensemble file and listed in `g
 - `g1_diagnostics.png`: step-size extrapolation, error against N, variance against the horizon, tail of the tangent term (L = 8, β = 2).
 - `data/`: ensemble files (JLD2, not in git).
 
+## Rerun on HMC ensembles
+
+On the lead's request G1 was rerun with the ensemble generated beforehand by B's HMC and the tangent estimators as side
+runs on the stored configurations: see `hmc/README.md`. For cost comparisons use `hmc/`; the cost figure of this first run
+compares both estimators on the same Langevin chain and does not count the step-size extrapolation.
+
 ## Status (2026-12-08)
 
 Runs made with code 2935394, seeds 101-108, 201-208, ..., 1201-1208 (`run_g1.sh`), 114 minutes of core time (29 minutes on 4 cores).

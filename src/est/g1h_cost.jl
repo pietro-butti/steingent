@@ -88,7 +88,7 @@ println(io, "Times are medians over 25 blocks of 40 configurations; ratios are m
 println(io, "| L | beta | eps | Langevin steps per side run | generation [ms] | gradient evaluations per configuration | tangent side run [ms] | walkers [ms] | tangent / generation | walkers / generation |")
 println(io, "|---|---|---|---|---|---|---|---|---|---|")
 for r in rows
-    @printf(io, "| %d | %g | %g | %d | %.4f | %.0f | %.3f | %.3f | %.1f ± %.1f | %.1f ± %.1f |\n", r.L, r.beta, r.eps, r.steps, r.gen_ms, r.gen_grad,
+    @printf(io, "| %d | %g | %g | %d | %.4f | %.0f | %.3f | %.3f | %.2f ± %.2f | %.2f ± %.2f |\n", r.L, r.beta, r.eps, r.steps, r.gen_ms, r.gen_grad,
             r.tangent_ms, r.walkers_ms, r.tangent_over_gen, r.tangent_over_gen_err, r.walkers_over_gen, r.walkers_over_gen_err)
 end
 println(io, "\nThe standard estimator needs the configurations only. The tangent estimators need the configurations and the side runs,")

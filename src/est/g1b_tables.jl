@@ -215,6 +215,20 @@ function production_tables(io, rows, ext, diag, infos, cross, base, wname, pname
         end
     end
 
+    println(io, "\nThe same at fixed horizons, where the two volumes can be compared directly: variance ratio of \"dropped\" (its pull against exact in")
+    println(io, "brackets), eps → 0, β = 1. If the variance of the tangent term falls like 1/V while that of the standard estimator does not depend on V,")
+    println(io, "the ratio L = 8 over L = 4 is 4.\n")
+    println(io, "| walker | integrator | L = 4: T sqrt(β) = 4 | 5 | L = 8: T sqrt(β) = 4 | 5 | ratio L = 8 / L = 4 at 4 | at 5 |")
+    println(io, "|---|---|---|---|---|---|---|---|")
+    for (w, ig) in unique((i.walker, i.integrator) for i in infos if i.beta == 1.0)
+        has(L) = any(i -> i.L == L && i.beta == 1.0 && i.walker == w && i.integrator == ig && i.unit * i.n_hor >= 5, infos)
+        has(4) && has(8) || continue
+        d(L, T) = only(filter(r -> r.L == L && r.beta == 1.0 && r.walker == w && r.integrator == ig && r.est == "dropped" && abs(r.Tsb - T) < 1e-9, ext))
+        c(L, T) = @sprintf("%.3f (%+.1f)", d(L, T).var_ratio, d(L, T).pull)
+        @printf(io, "| %s | %s | %s | %s | %s | %s | %.2f | %.2f |\n", wname(w), ig, c(4, 4.0), c(4, 5.0), c(8, 4.0), c(8, 5.0),
+                d(8, 4.0).var_ratio / d(4, 4.0).var_ratio, d(8, 5.0).var_ratio / d(4, 5.0).var_ratio)
+    end
+
     println(io, "\n## Error check and tangent diagnostics at the headline horizon\n")
     allr = filter(r -> r.q > 0 && r.est in ("dropped", "lagged", "walker"), rows)
     @printf(io, "Mean (scatter of the seed means / Γ-method error)² over all horizons and step sizes: %s; tau_int = %.2f to %.2f configurations.\n\n",

@@ -21,11 +21,11 @@ separately.
 
 ## Commands
 
-    sh results/G1/hmc/run_ensembles.sh 4                                                      # B's generator, 16 min on 4 cores
+    sh results/G1/hmc/run_ensembles.sh 4                                                      # B's generator, 12 min on 4 cores
     julia -t 4 --project=. src/est/g1h_ensembles.jl results/G1/hmc/data/ens results/G1/hmc    # ens_table.md, ens_*.csv
     python3 src/est/g1h_ens_plot.py results/G1/hmc                                            # ens_history.png
     julia --project=. src/est/g1h_cost.jl results/G1/hmc                                      # g1h_cost.md (idle machine)
-    sh results/G1/hmc/run_side.sh 4                                                           # side runs, 31 min on 4 cores
+    sh results/G1/hmc/run_side.sh 4                                                           # side runs, 29 min on 4 cores
     julia --project=. src/est/g1h_analysis.jl results/G1/hmc/data/side results/G1/hmc         # g1h_table.md, g1h_*.csv
     python3 src/est/g1h_plot.py results/G1/hmc                                                # g1h_*.png
     sh results/G1/hmc/run_side_repeat.sh 4                                                    # diagnostics at L = 4, β = 1 (see the script)

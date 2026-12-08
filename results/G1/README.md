@@ -36,7 +36,7 @@ Agent C, opened 2026-12-08. Gate text: `ledger/MASTER.md`.
     julia --project=. src/est/g1_cost.jl results/G1/g1_cost.md            # cost ratio c (idle machine)
     sh results/G1/run_g1.sh 4                                             # production, 12 points (seeds in the script)
     julia --project=. src/est/g1_analysis.jl results/G1/data results/G1   # tables and csv files
-    python3 src/est/g1_plot.py results/G1                                 # plot
+    python3 src/est/g1_plot.py results/G1                                 # plots
 
 Code version and full command are stored in every ensemble file and listed in `g1_table.md`.
 
@@ -45,5 +45,11 @@ Code version and full command are stored in every ensemble file and listed in `g
 - `g1_table.md`: results (runs, plaquette cross-check, extrapolated values against exact, error scaling, diagnostics).
 - `g1_cost.md`: measured cost ratio c.
 - `g1_points.csv`, `g1_extrap.csv`, `g1_scaling.csv`, `g1_scaling_slopes.csv`, `g1_diag.csv`, `g1_tails.csv`: the numbers behind the table and the plot.
-- `g1_summary.png`: plot.
+- `g1_estimators.png`: bias of "dropped" and deviation of the unbiased treatments from exact against the horizon, eps → 0, one column per (L, β).
+- `g1_diagnostics.png`: step-size extrapolation, error against N, variance against the horizon, tail of the tangent term (L = 8, β = 2).
 - `data/`: ensemble files (JLD2, not in git).
+
+## Status (2026-12-08)
+
+Runs made with code 2935394, seeds 101-108, 201-208, ..., 1201-1208 (`run_g1.sh`), 114 minutes of core time (29 minutes on 4 cores).
+Results in `g1_table.md`; summary and known limits in `ledger/C.md`. Pass or fail is the lead's call.

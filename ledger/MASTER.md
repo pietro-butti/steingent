@@ -2,14 +2,52 @@
 
 Baseline of pre-existing code: tag `pre-existing` = f384d88 (2026-12-04).
 
-## Current gate
-G1 (opened 2026-12-08): the tangent estimator is unbiased on 2D U(1). Quantity: d<g>/dbeta for g = mean plaquette, from the tangent estimator, against the exact torus value (column du/dbeta, reference/u1_exact.md), at beta in {1, 2}, L in {4, 8}. Test all three residual treatments (dropped, lagged product, walker average). The explicit linearized tangent must equal the Series{Float64,2} automatic tangent. Extrapolate the step size to 0. Pass: agreement within 2 sigma, 1/sqrt(N) error scaling, "dropped" shows a bias that shrinks with T. Instabilities (beta = 4, 8) are G2, not G1. 
+## Gates passed
+G0 (2026-12-08): B's U(1) code and HMC ensembles reproduce the exact torus values
+(plaquette, d< P >/dbeta, Wilson loops, chi_t) at beta in {0.5,1,2,4,8}, L in {4,8}.
 
-G0 closed 2026-12-08 (lead). Target amended: the exact torus plaquette at the same L (`reference/u1_exact.md`), not I1/I0. B's action, gradient and Hessian-vector product reproduce it at beta in {0.5, 1, 2, 4, 8} and L in {4, 8}: chi2 = 14.1, 11.4, 6.0 for 10 points each, largest deviation 1.93 sigma, Gamma-method errors, 4 seeds x 1e6 trajectories per point. Evidence: `src/mc/g0/g0_table.md` and `ledger/B.md`, branch `b/g0-u1` at ee62c26 (runs made at 0240030, cited as 81520cd in the table: same tree). No gate open.
+G1 (2026-12-08): the tangent estimator with the residual kept (lagged product, walker
+average) is unbiased on 2D U(1), Langevin walker, at beta in {1,2}, L in {4,8}, after
+eps -> 0. Run on B's stored HMC ensembles (c/g1, f611299). Notes: 1 of 8 headline values
+at 2.3 sigma (lagged, L=4, beta=1); a repeat and the fit over four step sizes are within 2 sigma.
+Side runs cost 26-70 generations per configuration with the Langevin walker (merit < 1).
+
+## Current gate
+G1b: the tangent estimator is unbiased with an SMD walker.
+Walker: stored exact HMC configuration theta_0, fresh momentum pi_0 ~ N(0,1), zeta = 0,
+no accept/reject, momentum refresh pi -> c1 pi + c2 u, c1 = exp(-gamma eps), zeta_pi -> c1 zeta_pi.
+Variants: {HMC-like (c1 = 0, trajectory length tau), SMD (c1 = exp(-gamma eps))}
+x {leapfrog, OMF2}; OMF4 for the HMC-like walker at L=8, beta in {1,2} only.
+Steps: eps/eps_max in {0.2, 0.3, 0.45} with eps_max = sqrt(kappa/(8 beta)),
+kappa = 4 (leapfrog), 6.51 (OMF2), 9.87 (OMF4).
+Points: beta in {1,2}, L in {4,8}, from the stored HMC ensembles. Observable: mean plaquette;
+Wilson loops 1x2, 2x2 once their exact d/dbeta values are in reference/.
+Order of work:
+ 1. Deterministic checks: tangent = Series tangent; tangent = finite difference of two
+    walkers at beta +- delta with the same momentum draws; <Delta H> falls with the expected
+    power of eps; tangent-off field reproduces the ensemble plaquette.
+ 2. Pilot at L=8, beta=2 (gamma/sqrt(beta) in {0.5,1,2}, tau sqrt(beta) in {0.5,1,2}, horizon).
+    The lead fixes gamma, tau and the headline horizon before production.
+ 3. Production at the four points, all variants, three step sizes.
+ 4. Extrapolate with a + b eps^2; check with a + b eps^2 + c eps^4.
+Pass: |pull| < 2 at eps -> 0 with the residual kept, at the four points, for each variant;
+leapfrog and OMF2 agree at eps -> 0. Report the largest eps with bias below 2 sigma,
+the force evaluations per configuration, and the merit (as in the HMC report).
 
 ## Decisions
-- Tangent dynamics without accept/reject by default; extrapolate the step size to 0.
-- Production (B) may add one global instanton update (charge +-1, Metropolis accept/reject; Dürr arXiv:1203.2560, Eichhorn–Hoelbling arXiv:2112.05188) after each HMC trajectory or SMD update. HMC alone freezes the topological charge at large beta (L=8, beta=8: 10 to 16 changes per 1e6 trajectories). The tangent dynamics (C) has no such update.
+- Design: ensembles are generated first (B, HMC with accept/reject); the variance
+  reduction runs afterwards as side runs from the stored configurations (C).
+  Cost is reported separately (generation, side runs).
+- Walkers have no accept/reject; the step-size bias is removed by extrapolation.
+- G2 and G3 use fixed physical size L/sqrt(beta) ~ 8 (beta=2: L=12, 4: 16, 8: 24, 16: 32),
+  plus one V-scan at fixed beta; L=4,8 at beta<=2 stay for G1 and G1b only.
+- G2 measures the unforced tangent to long horizons (beta T up to 10-20) and the
+  topological charge, because the G1 growth of <|zeta|^2> over beta T <= 2 may be a transient.
+- G3 uses local observables (Wilson loops), where the covariance noise grows with V.
 
 ## Open questions
-- Accept/reject in the tangent side run: study whether the step-size extrapolation can be avoided. Compare (A) no test [current default], (B) test at λ=0 with the flip term ignored, (C) test with the flip term ∂_λa·(g(Z')−g(Z_0)) computed from ∂_λΔH, at coarse step size against exact values (free field, then 2D U(1)). C is derived by A for one HMC trajectory with a single final test only, unchecked; several tests per run and the noise of the flip term are open.
+- Is the L=4, beta=1 lagged deviation (-2.3 sigma) noise? Diagnostic at eps = 0.00125 agrees with exact.
+- Accept/reject in the side run (bias of the acceptance step not in zeta).
+- Exact d/dbeta of Wilson loops for reference/ (to be added).
+- Known issue: Lattice.jl test fails in the scalar phi^4 part (Phi4_params called with
+  two arguments); pre-existing in vendor, not used for U(1).

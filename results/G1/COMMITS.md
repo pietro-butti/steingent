@@ -1,6 +1,6 @@
 # Commit hashes of c/g1: workspace branch and GitHub branch
 
-The branch on GitHub has the commits of the workspace branch with the `*.pdf`, `*.png` and `*.csv` files of `results/G1/`
+The branch prepared for GitHub (column `GitHub`) has the commits of the workspace branch with the `*.pdf`, `*.png` and `*.csv` files of `results/G1/`
 filtered out, so from the third commit on the hashes differ. Ledgers, tables and reports cite the workspace hashes as code
 versions; this table maps them. The code in `src/` is identical in both columns.
 

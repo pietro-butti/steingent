@@ -52,8 +52,10 @@ Code version and full command are stored in every ensemble file and listed in `g
 
 ## Branch on GitHub
 
-On the lead's request the branch `c/g1` pushed to GitHub on 2026-12-08 has the same commits with every `*.pdf`, `*.png`
-and `*.csv` file filtered out (report PDFs, plots, figure files and the csv tables). The file lists in this README, in
+On the lead's request a branch for GitHub was prepared on 2026-12-08 (`c/g1-nobin` in the workspace, to become `c/g1`
+on GitHub): the same commits with every `*.pdf`, `*.png` and `*.csv` file of `results/G1/` filtered out (report PDFs,
+plots, figure files and the csv tables). The push from the workspace failed, because the workspace has no GitHub
+credentials; the branch is delivered as a patch and a bundle instead. `COMMITS.md` maps the commit hashes. The file lists in this README, in
 `hmc/README.md` and in `report/README.md` describe the full branch. The plots are rebuilt from the csv files with the
 plot scripts and the reports with LaTeX; the csv files are rebuilt by the analysis scripts from the raw data, which is
 not in git.

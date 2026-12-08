@@ -151,3 +151,38 @@ end
         @test acc / 2 == o1["W"][1, j]
     end
 end
+
+@testset "side_run!: start configuration untouched, equals a by-hand computation" begin
+    L = 4; β = 2.0; δ = 0.005; ns = 10; nh = 3; nw = 2
+    lat = Grid{2}((L, L), (L, L))
+    θ0 = hot_field(lat, 41); ref = copy(θ0.conf)
+    θ = Field{Float64,2,2}(lat); ζ = Field{Float64,2,2}(lat); θw = [Field{Float64,2,2}(lat) for _ in 1:nw]
+    ws = LangevinWorkspace(Float64, lat); wsw = LangevinWorkspace(Float64, lat)
+    O = zeros(2, nh); D = zeros(2, nh); Z2 = zeros(2, nh); W = zeros(2, nh)
+    side_run!(O, D, Z2, W, 2, θ0, θ, ζ, θw, δ, β, Xoshiro(8), Xoshiro(9), lat, ws, wsw, ns, nh)
+    @test θ0.conf == ref
+    @test all(iszero, O[1, :]) && all(iszero, W[1, :])               # only row 2 is written
+    a = Field{Float64,2,2}(lat); a.conf .= ref; z = Field{Float64,2,2}(lat); fill!(z.conf, 0.0)
+    b = [Field{Float64,2,2}(lat) for _ in 1:nw]
+    for w in 1:nw
+        b[w].conf .= ref
+    end
+    r = Xoshiro(8); rw = Xoshiro(9); w2 = LangevinWorkspace(Float64, lat)
+    for j in 1:nh
+        for _ in 1:ns
+            langevin_tangent_step!(a, z, δ, β, r, lat, w2)
+        end
+        @test O[2, j] == source(a, lat)
+        @test D[2, j] == grad_dot(a, z, lat, w2)
+        @test Z2[2, j] == sum(abs2, z.conf)
+        acc = 0.0
+        for w in 1:nw
+            for _ in 1:ns
+                langevin_step!(b[w], δ, β, rw, lat, w2)
+            end
+            acc += source(b[w], lat)
+        end
+        @test W[2, j] == acc / nw
+    end
+    @test (ws.ngrad[], ws.nhvp[], wsw.ngrad[]) == (ns * nh, ns * nh, nw * ns * nh)
+end

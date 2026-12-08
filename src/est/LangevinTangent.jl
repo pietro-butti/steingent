@@ -23,7 +23,7 @@ module LangevinTangent
 
 using Lattice, Random
 
-export LangevinWorkspace, langevin_step!, langevin_tangent_step!, grad_dot, run_langevin
+export LangevinWorkspace, langevin_step!, langevin_tangent_step!, grad_dot, run_langevin, side_run!
 
 # real type under the element type T (Float64 for Float64 and for Series{Float64,N})
 @inline _real(::Type{T}) where {T} = typeof(zeroth(zero(T)))
@@ -227,6 +227,54 @@ function _segments!(O0, O, D, Z2, W, θ, ζ, θw, eps, beta, rng, rngw, lat, ws,
                 end
                 W[s, j] = acc / nw
             end
+        end
+    end
+    return nothing
+end
+
+"""
+    side_run!(O, D, Z2, W, i, θ0, θ, ζ, θw, eps, beta, rng, rngw, lat, ws, wsw, n_stride, n_hor; shortcut = false)
+
+One side run from a stored configuration `θ0` (not modified), for an ensemble that was generated
+beforehand by another algorithm. A tangent walker starts at Z_0 = θ0 with ζ = 0 and takes
+`n_hor * n_stride` Langevin steps of size `eps`; `length(θw)` plain walkers start at the same Z_0
+with independent noise (`rngw`). At the horizons T_j = j * n_stride * eps the row `i` of the
+matrices is filled:
+
+    O[i, j]  = O(Z_{T_j})            on the tangent walker
+    D[i, j]  = ∇O(Z_{T_j})·ζ_{T_j}   (tangent term × V)
+    Z2[i, j] = |ζ_{T_j}|²
+    W[i, j]  = mean over the plain walkers of O(Z'_{T_j})     (not touched if there are no walkers)
+
+`θ`, `ζ` and `θw` are scratch fields. The kernel calls are counted in `ws` (tangent walker) and
+`wsw` (plain walkers).
+"""
+function side_run!(O, D, Z2, W, i::Int, θ0::Field{Float64,2,2}, θ::Field{Float64,2,2}, ζ::Field{Float64,2,2},
+                   θw::Vector{Field{Float64,2,2}}, eps::Float64, beta::Float64, rng::AbstractRNG, rngw::AbstractRNG,
+                   lat, ws::LangevinWorkspace{Float64}, wsw::LangevinWorkspace{Float64}, n_stride::Int, n_hor::Int;
+                   shortcut::Bool = false)
+    nw = length(θw)
+    copyto!(θ.conf, θ0.conf)
+    fill!(ζ.conf, 0.0)
+    for w in 1:nw
+        copyto!(θw[w].conf, θ0.conf)
+    end
+    @inbounds for j in 1:n_hor
+        for _ in 1:n_stride
+            langevin_tangent_step!(θ, ζ, eps, beta, rng, lat, ws; shortcut = shortcut)
+        end
+        D[i, j]  = grad_dot(θ, ζ, lat, ws)
+        Z2[i, j] = sum(abs2, ζ.conf)
+        O[i, j]  = source(θ, lat)
+        if nw > 0
+            acc = 0.0
+            for w in 1:nw
+                for _ in 1:n_stride
+                    langevin_step!(θw[w], eps, beta, rngw, lat, wsw)
+                end
+                acc += source(θw[w], lat)
+            end
+            W[i, j] = acc / nw
         end
     end
     return nothing

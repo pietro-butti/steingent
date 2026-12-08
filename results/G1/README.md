@@ -44,6 +44,7 @@ Code version and full command are stored in every ensemble file and listed in `g
 
 - `g1_table.md`: results (runs, plaquette cross-check, extrapolated values against exact, error scaling, diagnostics).
 - `g1_cost.md`: measured cost ratio c.
+- `g1_acceptance.md`: acceptance that an accept/reject step would have given (the production chains have none); `julia --project=. src/est/g1_acceptance.jl results/G1/g1_acceptance.md`.
 - `g1_points.csv`, `g1_extrap.csv`, `g1_scaling.csv`, `g1_scaling_slopes.csv`, `g1_diag.csv`, `g1_tails.csv`: the numbers behind the table and the plot.
 - `g1_estimators.png`: bias of "dropped" and deviation of the unbiased treatments from exact against the horizon, eps → 0, one column per (L, β).
 - `g1_diagnostics.png`: step-size extrapolation, error against N, variance against the horizon, tail of the tangent term (L = 8, β = 2).

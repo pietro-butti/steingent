@@ -64,7 +64,7 @@ def eb(ax, x, y, e, est, label=None, dx=0.0, **kw):
 
 
 # ------------------------------------------------------------------ figure 1: estimators against the horizon
-fig, axs = plt.subplots(2, len(points), figsize=(2.75 * len(points), 5.4), sharex=True, squeeze=False)
+fig, axs = plt.subplots(2, len(points), figsize=(2.2 * len(points), 5.3), sharex=True, squeeze=False)
 for c, (L, b) in enumerate(points):
     ex = sel(ext, L=float(L), beta=b, est="dropped")[0]["exact"]
     g = {e: sorted(sel(ext, L=float(L), beta=b, est=e), key=lambda r: r["betaT"]) for e in ("dropped", "lagged", "walker", "reslag", "standard")}
@@ -106,11 +106,11 @@ for c, (L, b) in enumerate(points):
     if c == 0:
         ax.set_ylabel("(estimate − exact) / exact  [%]")
         h2, l2 = ax.get_legend_handles_labels()
-        ax.annotate("headline βT = 1", xy=(HEAD, YMAX * 0.97), xytext=(HEAD + 0.05, YMAX * 0.97), va="top", ha="left", color=INK2, fontsize=7.5)
-fig.suptitle("Tangent estimators of d⟨plaquette⟩/dβ, extrapolated to eps → 0, against the exact torus value", fontsize=10, x=0.01, ha="left")
-fig.legend(h1, l1, loc="upper left", bbox_to_anchor=(0.01, 0.955), ncol=2, handlelength=1.6, title="top row", title_fontsize=8, alignment="left")
-fig.legend(h2, l2, loc="upper right", bbox_to_anchor=(0.99, 0.955), ncol=4, handlelength=1.2, title="bottom row", title_fontsize=8, alignment="left")
-fig.tight_layout(rect=(0, 0, 1, 0.87))
+        ax.annotate("headline", xy=(HEAD, YMAX * 0.97), xytext=(HEAD + 0.05, YMAX * 0.97), va="top", ha="left", color=INK2, fontsize=7.5)
+fig.suptitle("Tangent estimators of d⟨plaquette⟩/dβ at eps → 0 against the exact torus value", fontsize=10, x=0.01, ha="left")
+fig.legend(h1, ["top row:  " + l1[0]] + l1[1:], loc="upper left", bbox_to_anchor=(0.01, 0.955), ncol=2, handlelength=1.2, columnspacing=1.4)
+fig.legend(h2, ["bottom row:  " + l2[0]] + l2[1:], loc="upper left", bbox_to_anchor=(0.01, 0.915), ncol=4, handlelength=1.2, columnspacing=1.4)
+fig.tight_layout(rect=(0, 0, 1, 0.89))
 fig.savefig(f"{out}/g1_estimators.png", dpi=200)
 plt.close(fig)
 
@@ -118,7 +118,7 @@ plt.close(fig)
 Lr, br = points[-1]                       # representative point: largest L, largest beta
 epss = sorted({r["eps"] for r in sel(pts, L=float(Lr), beta=br)})
 e0 = epss[0]
-fig, axs = plt.subplots(1, 4, figsize=(11, 3.5))
+fig, axs = plt.subplots(1, 4, figsize=(8.8, 3.3))
 
 # (a) step-size extrapolation at the headline horizon
 ax = axs[0]
@@ -137,7 +137,7 @@ ax.set_xlabel("step size eps  [10$^{-3}$]")
 ax.set_ylabel("d⟨plaquette⟩/dβ")
 ax.set_xticks([0.0] + [sc * e for e in epss])
 ax.set_xticklabels(["0"] + [f"{sc * e:g}" for e in epss])
-ax.set_title("(a) eps → 0 at βT = 1", loc="left")
+ax.set_title("(a) eps → 0 at βT = 1", loc="left", fontsize=8.5)
 hx, lx = ax.get_legend_handles_labels()
 
 # (b) error against the number of segments
@@ -153,7 +153,7 @@ ax.set_xscale("log"); ax.set_yscale("log")
 ax.set_xlabel("number of segments N")
 ax.set_ylabel("Γ-method error")
 ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-ax.set_title("(b) error against N  (thin: N$^{-1/2}$)", loc="left")
+ax.set_title("(b) error against N", loc="left", fontsize=8.5)
 
 # (c) single-segment variance against the horizon
 ax = axs[2]
@@ -165,7 +165,7 @@ ax.set_yscale("log")
 ax.set_xlabel("horizon β T")
 ax.set_ylabel("variance per segment")
 ax.set_xticks([0.5, 1.0, 1.5, 2.0])
-ax.set_title("(c) variance against the horizon", loc="left")
+ax.set_title("(c) variance against βT", loc="left", fontsize=8.5)
 
 # (d) tail of the tangent term
 ax = axs[3]
@@ -178,12 +178,13 @@ for k, j in enumerate(js):
 ax.set_xscale("log"); ax.set_yscale("log")
 ax.set_xlabel("x = |∇g·ζ$_T$|")
 ax.set_ylabel("fraction of segments above x")
-ax.set_title("(d) tail of the tangent term", loc="left")
-ax.legend(loc="lower left", handlelength=1.2)
+ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+ax.set_title("(d) tail of ∇g·ζ$_T$", loc="left", fontsize=8.5)
+ax.legend(loc="upper right", handlelength=1.0, fontsize=7.5, borderaxespad=0.1)
 
-fig.suptitle(f"Diagnostics at L = {Lr}, β = {br:g}  (panels b–d: smallest step size, eps = {e0:g})", fontsize=10, x=0.01, ha="left")
-fig.legend(ha, la, loc="upper left", bbox_to_anchor=(0.01, 0.93), ncol=5, handlelength=1.2)
-fig.tight_layout(rect=(0, 0, 1, 0.86))
+fig.suptitle(f"Diagnostics at L = {Lr}, β = {br:g}  (panels b–d: smallest step size, eps = {e0:g}; thin lines in b: N$^{{-1/2}}$)", fontsize=10, x=0.01, ha="left")
+fig.legend(ha, la, loc="upper left", bbox_to_anchor=(0.01, 0.93), ncol=5, handlelength=1.2, columnspacing=1.4)
+fig.tight_layout(rect=(0, 0, 1, 0.87), w_pad=0.6)
 fig.savefig(f"{out}/g1_diagnostics.png", dpi=200)
 plt.close(fig)
 print("wrote", f"{out}/g1_estimators.png", "and", f"{out}/g1_diagnostics.png")

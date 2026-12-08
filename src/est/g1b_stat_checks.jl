@@ -52,11 +52,38 @@ function one_seed(ensfile, nconf)
     return (L = L, beta = β, seed = seed, dH = dH, dP = dP)
 end
 
+# Asymptotic power (added after the first run of this script showed that OMF4 is not in its asymptotic regime at the
+# production step sizes): rms ΔH of one HMC-like walk of length 2/sqrt(β) at smaller step sizes, n = 26, 36, 52, 72
+# steps, on the first 400 configurations of the first seed, the same momenta for every step size (Xoshiro(7)).
+const N_ASYM = (26, 36, 52, 72)
+function asymptotic(ensfile)
+    emeta, _ = load_ensemble(ensfile)
+    L = emeta["L1"]; β = emeta["beta"]; lat = Grid{2}((L, L), (L, L)); dir = dirname(ensfile); t = 2 / sqrt(β)
+    confs = [load_config(joinpath(dir, config_name(emeta, lpad(i, 6, '0'))), lat)[1] for i in 1:400]
+    w = MDWalker(Float64, lat); out = NamedTuple[]
+    for iname in ("leapfrog", "omf2", "omf4")
+        integ = md_integrator(iname)
+        for n in N_ASYM
+            eps = t / n; rng = Xoshiro(7); acc = 0.0
+            for θ0 in confs
+                start!(w, θ0, rng); H0 = hamiltonian(w.θ, w.π, β, lat)
+                for _ in 1:n
+                    md_step!(w, integ, eps, β, lat)
+                end
+                acc += (hamiltonian(w.θ, w.π, β, lat) - H0)^2
+            end
+            push!(out, (L = L, beta = β, integrator = iname, order = integ.order, n = n, eps = eps, x = eps / eps_max(integ, β), dH2half = acc / length(confs) / 2))
+        end
+    end
+    return out
+end
+
 ensdir = ARGS[1]; outdir = ARGS[2]; nconf = parse(Int, ARGS[3])
 ver = try String(readchomp(`git -C $(normpath(joinpath(@__DIR__, "..", ".."))) rev-parse --short HEAD`)) catch; "unknown" end
-rows = NamedTuple[]
+rows = NamedTuple[]; asym = NamedTuple[]
 for dir in sort(filter(isdir, readdir(ensdir; join = true)))
     files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(dir; join = true)))
+    append!(asym, asymptotic(files[1]))
     res = Vector{Any}(undef, length(files))
     Threads.@threads for q in eachindex(files)
         res[q] = one_seed(files[q], nconf)
@@ -107,11 +134,28 @@ for gk in groups
             join((@sprintf("%.4f", r.acc) for r in s), ", "), pw, pwe, 2 * s[1].order)
 end
 dev = [abs(s.power - s.expected) / s.expected for s in summ]
+dev2 = [abs(s.power - s.expected) / s.expected for s in summ if s.integrator != "omf4"]
 ex = [(r.expdH - 1) / r.expdH_err for r in rows]
-@printf(io, "\n- power: largest relative deviation from the expected value %.1f %% (criterion fixed beforehand: below 15 %%): %s\n", 100 * maximum(dev),
-        maximum(dev) < 0.15 ? "pass" : "FAIL")
+@printf(io, "\n- power at the production step sizes: largest relative deviation from the expected value %.1f %% (criterion fixed beforehand: below 15 %%): %s;\n  leapfrog and OMF2 alone: %.1f %% (%s)\n",
+        100 * maximum(dev), maximum(dev) < 0.15 ? "pass" : "FAIL", 100 * maximum(dev2), maximum(dev2) < 0.15 ? "pass" : "FAIL")
 @printf(io, "- <exp(-ΔH)> = 1: chi2 = %.1f for %d values, largest deviation %.1f sigma, %d above 3 sigma (criterion: none above 3.5 sigma): %s\n",
         sum(ex .^ 2), length(ex), maximum(abs, ex), count(x -> abs(x) > 3, ex), maximum(abs, ex) < 3.5 ? "pass" : "FAIL")
+println(io, "\n## Asymptotic power of ΔH (added after seeing the table above)\n")
+println(io, "At the production step sizes OMF4 is not yet in its asymptotic regime: its ΔH falls faster than eps⁸. The same quantity at smaller")
+println(io, "step sizes, HMC-like walk of length 2/sqrt(β), first 400 configurations of the first seed, the same momenta at every step size.")
+println(io, "`power` is the slope of log(<ΔH²>/2) between n = ", N_ASYM[end-1], " and n = ", N_ASYM[end], " steps.\n")
+println(io, "| L | beta | integrator | x (largest to smallest eps) | <ΔH²>/2 | power | expected |")
+println(io, "|---|---|---|---|---|---|---|")
+adev = Float64[]
+for gk in unique((r.L, r.beta, r.integrator) for r in asym)
+    a = sort(filter(r -> (r.L, r.beta, r.integrator) == gk, asym), by = r -> -r.eps)
+    pw = log(a[end].dH2half / a[end-1].dH2half) / log(a[end].eps / a[end-1].eps)
+    push!(adev, abs(pw - 2 * a[1].order) / (2 * a[1].order))
+    @printf(io, "| %d | %g | %s | %s | %s | %.2f | %d |\n", gk[1], gk[2], gk[3], join((@sprintf("%.3f", r.x) for r in a), ", "),
+            join((@sprintf("%.2e", r.dH2half) for r in a), ", "), pw, 2 * a[1].order)
+end
+@printf(io, "\n- asymptotic power: largest relative deviation from the expected value %.1f %% (criterion: below 5 %%): %s\n", 100 * maximum(adev),
+        maximum(adev) < 0.05 ? "pass" : "FAIL")
 println(io, "\n## Tangent-off field against the ensemble plaquette\n")
 println(io, "P(θ_t) - P(θ_0), paired per configuration, at the three step sizes, and the fit a + b eps² (1 degree of freedom).\n")
 println(io, "| L | beta | walker | integrator | P(θ_t) - P(θ_0) (smallest to largest eps) | a (eps → 0) | a in sigma | chi2 |")

@@ -9,4 +9,4 @@ G0 (not yet opened by the lead): B's action, gradient and Hessian-vector product
 - Tangent dynamics without accept/reject by default; extrapolate the step size to 0.
 
 ## Open questions
-- Permission to keep/publish/reuse outputs (asked of Originator).
+- Accept/reject in the tangent side run: study whether the step-size extrapolation can be avoided. Compare (A) no test [current default], (B) test at λ=0 with the flip term ignored, (C) test with the flip term ∂_λa·(g(Z')−g(Z_0)) computed from ∂_λΔH, at coarse step size against exact values (free field, then 2D U(1)). C is derived by A for one HMC trajectory with a single final test only, unchecked; several tests per run and the noise of the flip term are open.

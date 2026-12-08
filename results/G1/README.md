@@ -50,6 +50,14 @@ Code version and full command are stored in every ensemble file and listed in `g
 - `g1_diagnostics.png`: step-size extrapolation, error against N, variance against the horizon, tail of the tangent term (L = 8, β = 2).
 - `data/`: ensemble files (JLD2, not in git).
 
+## Branch on GitHub
+
+On the lead's request the branch `c/g1` pushed to GitHub on 2026-12-08 has the same commits with every `*.pdf`, `*.png`
+and `*.csv` file filtered out (report PDFs, plots, figure files and the csv tables). The file lists in this README, in
+`hmc/README.md` and in `report/README.md` describe the full branch. The plots are rebuilt from the csv files with the
+plot scripts and the reports with LaTeX; the csv files are rebuilt by the analysis scripts from the raw data, which is
+not in git.
+
 ## Rerun on HMC ensembles
 
 On the lead's request G1 was rerun with the ensemble generated beforehand by B's HMC and the tangent estimators as side

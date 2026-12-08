@@ -388,6 +388,23 @@ for r in merit
             r.var_ratio, r.side_over_gen, r.merit)
 end
 
+println(io, "\n## Variance ratio against the horizon\n")
+println(io, "(error of the standard estimator / error of the tangent estimator)² on the same configurations, for the value at eps → 0 and")
+println(io, "for the largest step size alone (which has a step-size bias).\n")
+println(io, "| L | beta | β T | lagged, eps → 0 | walker, eps → 0 | lagged, largest eps | walker, largest eps |")
+println(io, "|---|---|---|---|---|---|---|")
+vratio = NamedTuple[]
+for inf in infos, j in 1:inf.n_hor
+    sd = only(filter(r -> r.L == inf.L && r.beta == inf.beta && r.est == "standard", rows))
+    e(est) = only(filter(r -> r.L == inf.L && r.beta == inf.beta && r.est == est && r.j == j, ext))
+    c(est) = only(filter(r -> r.L == inf.L && r.beta == inf.beta && r.est == est && r.j == j && r.k == length(inf.epss), rows))
+    v = (L = inf.L, beta = inf.beta, j = j, betaT = e("lagged").betaT, lagged_ext = (sd.err / e("lagged").err)^2, walker_ext = (sd.err / e("walker").err)^2,
+         lagged_coarse = (sd.err / c("lagged").err)^2, walker_coarse = (sd.err / c("walker").err)^2)
+    push!(vratio, v)
+    @printf(io, "| %d | %g | %g | %.2f | %.2f | %.2f | %.2f |\n", v.L, v.beta, v.betaT, v.lagged_ext, v.walker_ext, v.lagged_coarse, v.walker_coarse)
+end
+write_csv("g1h_variance_ratio.csv", vratio)
+
 println(io, "\n## Tangent diagnostics against the horizon (smallest step size, pooled over seeds)\n")
 println(io, "Variances of one configuration's contribution (plain), second moment and median of |ζ_T|², kurtosis and largest value of ∇g·ζ_T,")
 println(io, "and the plaquette of the side walker at time T (exact dynamics would keep it at the ensemble value).\n")

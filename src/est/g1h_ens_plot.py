@@ -4,7 +4,7 @@
 #     python3 src/est/g1h_ens_plot.py results/G1/hmc [pdf]
 #
 # Writes ens_history.png (or .pdf): plaquette and topological charge of the first 400 stored configurations
-# of the first seed of each ensemble, with the exact plaquette.
+# of the first seed of each ensemble; the horizontal line is the exact torus plaquette.
 
 import csv
 import sys
@@ -43,7 +43,6 @@ for c, (L, b) in enumerate(points):
     ax.set_title(f"L = {L}, β = {b:g}  (seed {int(h[0]['seed'])})", color=INK)
     if c == 0:
         ax.set_ylabel("plaquette")
-        ax.legend(loc="lower right", handlelength=1.2, borderaxespad=0.1)
     ax = axs[1, c]
     ax.plot(x, [r["Q"] for r in h], color=BLUE, lw=0.7, drawstyle="steps-mid")
     ax.set_xlabel("trajectory")

@@ -45,6 +45,25 @@ for est in ("dropped", "lagged", "walker"):
         e = 1 / math.sqrt(sum(w))
         lines.append(f"| {est} | {eps:g} | " + ", ".join(f"{n} {fmt(x, er)}" for n, x, er in v) +
                      f" | {fmt(m, e)} | {m - EXACT:+.4f} | {(m - EXACT) / e:+.1f} |")
+lines += ["\n## Linear fits of the means against the step size\n",
+          "Weighted fits of the means above (independent points). `through exact`: mean - exact = slope × eps, 3 degrees of freedom.",
+          "`free intercept`: mean = a + slope × eps over the four step sizes, 2 degrees of freedom; a is the value at eps = 0.\n",
+          "| estimator | through exact: chi2 (3 dof) | free intercept: value at eps = 0 | minus exact, in sigma | chi2 (2 dof) |", "|---|---|---|---|---|"]
+for est in ("lagged", "walker"):
+    xs, ys, es = [], [], []
+    for eps in sorted(e for (s, e) in vals if s == est):
+        v = vals[(est, eps)]
+        w = [1 / e ** 2 for _, _, e in v]
+        xs.append(eps); ys.append(sum(wi * x for wi, (_, x, _) in zip(w, v)) / sum(w)); es.append(1 / math.sqrt(sum(w)))
+    W = [1 / e ** 2 for e in es]
+    s0 = sum(w * x * (y - EXACT) for w, x, y in zip(W, xs, ys)) / sum(w * x * x for w, x in zip(W, xs))
+    chi0 = sum(w * (y - EXACT - s0 * x) ** 2 for w, x, y in zip(W, xs, ys))
+    S, Sx, Sxx = sum(W), sum(w * x for w, x in zip(W, xs)), sum(w * x * x for w, x in zip(W, xs))
+    Sy, Sxy = sum(w * y for w, y in zip(W, ys)), sum(w * x * y for w, x, y in zip(W, xs, ys))
+    D = S * Sxx - Sx ** 2
+    a, b, ea = (Sxx * Sy - Sx * Sxy) / D, (S * Sxy - Sx * Sy) / D, math.sqrt(Sxx / D)
+    chi1 = sum(w * (y - a - b * x) ** 2 for w, x, y in zip(W, xs, ys))
+    lines.append(f"| {est} | {chi0:.1f} | {fmt(a, ea)} | {(a - EXACT) / ea:+.1f} | {chi1:.1f} |")
 lines.append("\n\"dropped\" is biased at any step size (it lacks the residual term, about 0.006 here); it is listed to show the step-size")
 lines.append("dependence of the tangent term alone.")
 open(f"{out}/diagnostic_L4_b1.md", "w").write("\n".join(lines) + "\n")

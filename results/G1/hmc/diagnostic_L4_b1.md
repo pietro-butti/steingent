@@ -21,5 +21,15 @@ the independent sets at one step size; exact = 0.354390521.
 | walker | 0.005 | production 0.3514(13), repeat 0.3506(13) | 0.35098(91) | -0.0034 | -3.7 |
 | walker | 0.01 | production 0.3496(13), repeat 0.3508(13) | 0.35020(90) | -0.0042 | -4.7 |
 
+## Linear fits of the means against the step size
+
+Weighted fits of the means above (independent points). `through exact`: mean - exact = slope × eps, 3 degrees of freedom.
+`free intercept`: mean = a + slope × eps over the four step sizes, 2 degrees of freedom; a is the value at eps = 0.
+
+| estimator | through exact: chi2 (3 dof) | free intercept: value at eps = 0 | minus exact, in sigma | chi2 (2 dof) |
+|---|---|---|---|---|
+| lagged | 8.4 | 0.3528(10) | -1.6 | 6.0 |
+| walker | 4.5 | 0.35356(82) | -1.0 | 3.5 |
+
 "dropped" is biased at any step size (it lacks the residual term, about 0.006 here); it is listed to show the step-size
 dependence of the tangent term alone.

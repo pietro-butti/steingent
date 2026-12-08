@@ -133,7 +133,7 @@ for e, dx in (("lagged", -0.012 * epss[-1]), ("walker", 0.012 * epss[-1])):
     eb(ax, sc * x, y, ye, e, NAME[e], dx=sc * dx, ls="none")
     ax.errorbar([sc * dx], [f["val"]], yerr=[f["err"]], color=COL[e], marker=MRK[e], mfc=SURF, ms=6, elinewidth=1.1)
 ax.axhline(ex, color=INK, lw=1.0, label="exact")
-ax.set_xlabel("step size eps of the side run  [10$^{-3}$]")
+ax.set_xlabel("side-run step eps  [10$^{-3}$]")
 ax.set_ylabel("d⟨plaquette⟩/dβ")
 ax.set_xticks([0.0] + [sc * e for e in epss])
 ax.set_xticklabels(["0"] + [f"{sc * e:g}" for e in epss])

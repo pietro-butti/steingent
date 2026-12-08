@@ -44,7 +44,7 @@ function code_version()
     try
         h = readchomp(`git -C $root rev-parse --short HEAD`)
         dirty = !isempty(readchomp(`git -C $root status --porcelain -- src`))
-        return dirty ? h * "+dirty" : h
+        return dirty ? h * "+dirty" : String(h)
     catch
         return "unknown"
     end

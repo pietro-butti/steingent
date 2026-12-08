@@ -124,7 +124,8 @@ function analyse_point(dir)
         b = sum(cb[k] * value(y[k]) for k in ks)
         r = value.(y) .- (value(a) .+ b .* epss)
         l = lagrange0(epss); qa = sum(l[k] * y[k] for k in ks); uwerr(qa)
-        ρ = [C[1, 2] / sqrt(C[1, 1] * C[2, 2]), C[1, 3] / sqrt(C[1, 1] * C[3, 3]), C[2, 3] / sqrt(C[2, 2] * C[3, 3])]
+        cr(a1, a2) = max(a1, a2) <= ne ? C[a1, a2] / sqrt(C[a1, a1] * C[a2, a2]) : NaN
+        ρ = [cr(1, 2), cr(1, ne), cr(2, 3)]                              # (smallest, next), (smallest, largest), (2nd, 3rd)
         coef[(est, j)] = ca
         push!(ext, (L = L, beta = β, est = est, j = j, T = T(j), betaT = β * T(j), val = value(a), err = ADerrors.err(a), slope = b,
                     chi2 = r' * Wm * r, quad = value(qa), quad_err = ADerrors.err(qa), corr12 = ρ[1], corr13 = ρ[2], corr23 = ρ[3],

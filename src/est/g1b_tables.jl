@@ -1,8 +1,10 @@
-# G1b: markdown tables for g1b_analysis.jl (included by it; uses its `fmt`).
+# G1b: markdown tables for g1b_analysis.jl (included by it; uses its `fmt`, `HEADLINE_TSB`).
 # With one step size per parameter (pilot) the table lists, per setting and horizon, the bias of "dropped", the
 # pulls of the unbiased treatments at that step size, the variance ratio, the cost and the merit.
+# With several step sizes (production): the values at eps → 0 at the headline horizon against exact, the agreement
+# between integrators, the step-size bias, cost and merit, and the extra checks 5a and 5b of the lead.
 
-function write_tables(rows, ext, diag, infos, exact, datadir, outdir, prefix)
+function write_tables(rows, ext, diag, infos, cross, base, exact, datadir, outdir, prefix)
     io = IOBuffer()
     wname(w) = w == "hmc" ? "HMC-like" : "SMD"
     pname(w) = w == "hmc" ? "τ sqrt(β)" : "γ/sqrt(β)"
@@ -60,8 +62,170 @@ function write_tables(rows, ext, diag, infos, exact, datadir, outdir, prefix)
             println(io)
         end
     else
-        error("tables for runs with several step sizes are written by the production version of this file")
+        production_tables(io, rows, ext, diag, infos, cross, base, wname, pname)
     end
     write(joinpath(outdir, "g1b_$(prefix)_table.md"), String(take!(io)))
     println("wrote ", joinpath(outdir, "g1b_$(prefix)_table.md"), " and g1b_$(prefix)_*.csv")
+end
+
+function production_tables(io, rows, ext, diag, infos, cross, base, wname, pname)
+    keyof(r) = (r.L, r.beta, r.walker, r.integrator)
+    jh(i) = round(Int, HEADLINE_TSB / i.unit)
+    ex(est, key, j) = only(filter(r -> keyof(r) == key && r.est == est && r.j == j, ext))
+    steps(est, key, j) = sort(filter(r -> keyof(r) == key && r.est == est && r.j == j && r.q > 0, rows), by = r -> r.eps)
+    main = filter(i -> i.integrator != "omf4", infos); o4 = filter(i -> i.integrator == "omf4", infos)
+    formname(f) = f == "eps4" ? "a + b eps⁴" : "a + b eps²"
+    reused(i) = i.L == 8 && i.beta == 2.0 ? " (*)" : ""
+
+    println(io, "\n## Headline: horizon T sqrt(β) = ", HEADLINE_TSB, ", eps → 0, against the exact torus value\n")
+    println(io, "Form of the extrapolation: a + b eps² for leapfrog and OMF2, a + b eps⁴ for OMF4 (decision of the lead). `check` is a + b eps² + c eps⁴ through")
+    println(io, "the three points. (*) L = 8, β = 2: the configurations are the ones the pilot used to choose the settings (pilot data reused); the")
+    println(io, "momentum draws are independent of the pilot.\n")
+    println(io, "| L | beta | walker | integrator | estimator | values at the three step sizes (smallest first) | eps → 0 | chi2 | exact | pull | check | pull (check) |")
+    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for i in infos, est in ("dropped", "lagged", "walker")
+        key = (i.L, i.beta, i.walker, i.integrator); e = ex(est, key, jh(i)); st = steps(est, key, jh(i))
+        @printf(io, "| %d%s | %g | %s | %s | %s | %s | %s | %.2f | %.10g | %+.2f | %s | %+.2f |\n", i.L, reused(i), i.beta, wname(i.walker), i.integrator, est,
+                join((fmt(r.val, r.err) for r in st), ", "), fmt(e.val, e.err), e.chi2, e.exact, e.pull, fmt(e.quad, e.quad_err), e.pull_quad)
+    end
+    println(io)
+    for est in ("lagged", "walker")
+        s = [ex(est, (i.L, i.beta, i.walker, i.integrator), jh(i)) for i in main]
+        @printf(io, "- %s, leapfrog and OMF2, both walkers: chi2 against exact = %.1f for %d values, largest |pull| = %.2f, |pull| > 2 in %d of %d; mean chi2 of the fits %.2f\n",
+                est, sum(r.pull^2 for r in s), length(s), maximum(abs(r.pull) for r in s), count(r -> abs(r.pull) > 2, s), length(s), mean(r.chi2 for r in s))
+    end
+    if !isempty(o4)
+        for est in ("lagged", "walker")
+            s = [ex(est, (i.L, i.beta, i.walker, i.integrator), jh(i)) for i in o4]
+            @printf(io, "- %s, OMF4 (HMC-like, L = 8): largest |pull| = %.2f for %d values\n", est, maximum(abs(r.pull) for r in s), length(s))
+        end
+        println(io, "\n## OMF4: the three forms of the extrapolation (headline horizon)\n")
+        println(io, "`shift` is the largest distance of a single step size from the constant fit, in units of its error; the constant fit is the one to")
+        println(io, "quote when it is below 1 (the shifts are then below the statistical error at all three steps).\n")
+        println(io, "| L | beta | estimator | a + b eps⁴ (headline) | pull | chi2 | a + b eps² | pull | chi2 | constant | pull | chi2 (2 dof) | shift | constant applies |")
+        println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for i in o4, est in ("lagged", "walker")
+            e = ex(est, (i.L, i.beta, i.walker, i.integrator), jh(i))
+            @printf(io, "| %d%s | %g | %s | %s | %+.2f | %.2f | %s | %+.2f | %.2f | %s | %+.2f | %.2f | %.2f | %s |\n", i.L, reused(i), i.beta, est, fmt(e.val4, e.err4), e.pull4, e.chi2_4,
+                    fmt(e.val2, e.err2), e.pull2, e.chi2_2, fmt(e.valc, e.errc), e.pullc, e.chi2_c, e.shift_max, e.shift_max < 1 ? "yes" : "no")
+        end
+    end
+
+    if !isempty(cross)
+        println(io, "\n## Agreement between variants at eps → 0 (headline horizon)\n")
+        println(io, "Differences of the values at eps → 0, computed in one analysis so that the correlation through the shared configurations is kept")
+        println(io, "(`corr` is the correlation of the two values). pull = difference / its error.\n")
+        println(io, "| L | beta | estimator | variant a | variant b | a | b | a - b | pull | corr |")
+        println(io, "|---|---|---|---|---|---|---|---|---|---|")
+        for c in filter(c -> c.a != "mean", cross)
+            @printf(io, "| %d | %g | %s | %s | %s | %s | %s | %s | %+.2f | %.2f |\n", c.L, c.beta, c.est, c.a, c.b, fmt(c.val_a, c.err_a), fmt(c.val_b, c.err_b), fmt(c.diff, c.err), c.pull, c.corr)
+        end
+        lo = filter(c -> occursin("leapfrog", c.a) && occursin("omf2", c.b) && split(c.a, "_")[1] == split(c.b, "_")[1], cross)
+        @printf(io, "\n- leapfrog against OMF2 (same walker): chi2 = %.1f for %d differences, largest |pull| = %.2f, |pull| > 2 in %d of %d\n", sum(c.pull^2 for c in lo), length(lo),
+                maximum(abs(c.pull) for c in lo), count(c -> abs(c.pull) > 2, lo), length(lo))
+        println(io, "\nMean of the leapfrog and OMF2 variants of both walkers (equal weights, correlations kept), for information:\n")
+        println(io, "| L | beta | estimator | mean | exact | pull |")
+        println(io, "|---|---|---|---|---|---|")
+        for c in filter(c -> c.a == "mean", cross)
+            e = first(filter(r -> r.L == c.L && r.beta == c.beta && r.est == c.est, ext)).exact
+            @printf(io, "| %d | %g | %s | %s | %.10g | %+.2f |\n", c.L, c.beta, c.est, fmt(c.val_a, c.err_a), e, (c.val_a - e) / c.err_a)
+        end
+    end
+
+    println(io, "\n## Step-size bias at the headline horizon, and the largest step size with a bias below 2 sigma\n")
+    println(io, "pull = (value at that step size - exact) / its error.\n")
+    println(io, "| L | beta | walker | integrator | estimator | eps/eps_max (smallest first) | pull at each step size | largest eps/eps_max with |pull| < 2 |")
+    println(io, "|---|---|---|---|---|---|---|---|")
+    best = Dict{Any,Any}()
+    for i in infos, est in ("lagged", "walker")
+        key = (i.L, i.beta, i.walker, i.integrator); st = steps(est, key, jh(i))
+        ok = filter(r -> abs(r.pull) < 2, st)
+        best[(key, est)] = isempty(ok) ? nothing : ok[end]
+        @printf(io, "| %d | %g | %s | %s | %s | %s | %s | %s |\n", i.L, i.beta, wname(i.walker), i.integrator, est, join((@sprintf("%.3f", r.x) for r in st), ", "),
+                join((@sprintf("%+.2f", r.pull) for r in st), ", "), isempty(ok) ? "none" : @sprintf("%.3f", ok[end].x))
+    end
+
+    println(io, "\n## Cost and merit at the headline horizon\n")
+    println(io, "`forces`: force evaluations per configuration of the tangent walker (∇S, Hζ_θ, ∇O each) and of the N_w plain walkers (∇S); OMF2 counts 2")
+    println(io, "per step, OMF4 5; generation: 130. `side/gen`: time of the side runs over the time to generate one stored configuration (the lagged")
+    println(io, "product needs the tangent walker only). `variance ratio`: (error of the standard estimator / error of the tangent estimator)² on the")
+    println(io, "same configurations. `merit` = variance ratio / (1 + side/gen). Left: value at eps → 0 (side runs at all three step sizes). Right: the")
+    println(io, "largest single step size whose bias is below 2 sigma (previous table).\n")
+    println(io, "| L | beta | walker | integrator | estimator | forces: tangent | forces: walkers | side/gen | variance ratio | merit | single step: eps/eps_max | forces: tangent | side/gen | variance ratio | merit |")
+    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for i in infos, est in ("lagged", "walker")
+        key = (i.L, i.beta, i.walker, i.integrator); e = ex(est, key, jh(i)); b = best[(key, est)]
+        @printf(io, "| %d | %g | %s | %s | %s | %d | %s | %.2f | %.2f | %.2f | %s |\n", i.L, i.beta, wname(i.walker), i.integrator, est, e.nforce_tangent,
+                est == "walker" ? string(e.nforce_walkers) : "-", e.side_over_gen, e.var_ratio, e.merit,
+                b === nothing ? "none | - | - | - | -" : @sprintf("%.3f | %d | %.2f | %.2f | %.2f", b.x, b.nforce_tangent, b.side_over_gen, b.var_ratio, b.merit))
+    end
+
+    if !isempty(base)
+        println(io, "\n## Extra check 5a (not part of the headline): merit with the cost of one independent configuration\n")
+        println(io, "The stored ensembles keep one configuration every 10 trajectories, although they decorrelate faster (`g1b_baseline.md`). Here the")
+        println(io, "generation cost is replaced by the cost of one independent configuration, 2 tau_int trajectories of the standard estimator:")
+        println(io, "merit = variance ratio × independent / (independent + side run). This assumes that the tangent estimator would also be run on")
+        println(io, "configurations at that spacing and that its error per configuration would not change.\n")
+        println(io, "| L | beta | walker | integrator | estimator | stored configuration [ms] | independent configuration [ms] | side runs, eps → 0 [ms] | variance ratio | merit (stored) | merit (independent) | single step: side run [ms] | variance ratio | merit (stored) | merit (independent) |")
+        println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for i in infos, est in ("lagged", "walker")
+            haskey(base, (i.L, i.beta)) || continue
+            key = (i.L, i.beta, i.walker, i.integrator); e = ex(est, key, jh(i)); b = best[(key, est)]; g = base[(i.L, i.beta)]
+            mi(vr, side_ms) = vr * g.indep_ms / (g.indep_ms + side_ms)
+            @printf(io, "| %d | %g | %s | %s | %s | %.4f | %.4f | %.4f | %.2f | %.2f | %.2f | %s |\n", i.L, i.beta, wname(i.walker), i.integrator, est, e.gen_ms, g.indep_ms, e.side_ms,
+                    e.var_ratio, e.merit, mi(e.var_ratio, e.side_ms),
+                    b === nothing ? "- | - | - | -" : @sprintf("%.4f | %.2f | %.2f | %.2f", b.side_ms, b.var_ratio, b.merit, mi(b.var_ratio, b.side_ms)))
+        end
+    end
+
+    println(io, "\n## All horizons, eps → 0\n")
+    println(io, "| L | beta | walker | integrator | T sqrt(β) | dropped bias [%] | dropped pull | residual / exact [%] | lagged | pull | variance ratio | walker | pull | variance ratio |")
+    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for i in infos, j in 1:i.n_hor
+        key = (i.L, i.beta, i.walker, i.integrator)
+        d = ex("dropped", key, j); l = ex("lagged", key, j); w = ex("walker", key, j); rl = ex("reslag", key, j)
+        @printf(io, "| %d | %g | %s | %s | %g | %+.2f(%.0f) | %+.1f | %+.2f(%.0f) | %s | %+.2f | %.2f | %s | %+.2f | %.2f |\n", i.L, i.beta, wname(i.walker), i.integrator, d.Tsb,
+                100 * (d.val / d.exact - 1), 1e4 * d.err / d.exact, d.pull, 100 * rl.val / d.exact, 1e4 * rl.err / d.exact, fmt(l.val, l.err), l.pull, l.var_ratio,
+                fmt(w.val, w.err), w.pull, w.var_ratio)
+    end
+    for est in ("lagged", "walker")
+        s = filter(r -> r.est == est && r.integrator != "omf4", ext)
+        @printf(io, "\n- %s, all horizons, leapfrog and OMF2: chi2 against exact = %.1f for %d values (correlated within a point), |pull| > 2 in %d of %d", est,
+                sum(r.pull^2 for r in s), length(s), count(r -> abs(r.pull) > 2, s), length(s))
+    end
+    println(io, "\n")
+
+    println(io, "## Extra check 5b (not part of the headline): \"dropped\" at β = 1 at the first horizon where its bias is below 1 sigma\n")
+    println(io, "Value at eps → 0. The variance ratio is (error of the standard estimator / error of \"dropped\")² on the same configurations; the horizons")
+    println(io, "are T sqrt(β) = 1, 2, ..., 8, so `first horizon` is on that grid.\n")
+    println(io, "| L | beta | walker | integrator | first horizon T sqrt(β) with |bias| < 1 sigma | dropped | bias [%] | pull | variance ratio | side/gen | merit | kurtosis of ∇g·ζ there (smallest step) |")
+    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for i in infos
+        i.beta == 1.0 || continue
+        key = (i.L, i.beta, i.walker, i.integrator)
+        j = findfirst(j -> abs(ex("dropped", key, j).pull) < 1, 1:i.n_hor)
+        if j === nothing
+            @printf(io, "| %d | %g | %s | %s | none up to %g | - | - | - | - | - | - | - |\n", i.L, i.beta, wname(i.walker), i.integrator, i.unit * i.n_hor)
+        else
+            d = ex("dropped", key, j)
+            qmin = argmin(q -> i.epss[q], eachindex(i.epss))
+            g = only(filter(r -> keyof(r) == key && r.q == qmin && r.j == j, diag))
+            @printf(io, "| %d | %g | %s | %s | %g | %s | %+.2f(%.0f) | %+.2f | %.3f | %.2f | %.3f | %.1f |\n", i.L, i.beta, wname(i.walker), i.integrator, d.Tsb, fmt(d.val, d.err),
+                    100 * (d.val / d.exact - 1), 1e4 * d.err / d.exact, d.pull, d.var_ratio, d.side_over_gen, d.merit, g.kurt_dropped)
+        end
+    end
+
+    println(io, "\n## Error check and tangent diagnostics at the headline horizon\n")
+    allr = filter(r -> r.q > 0 && r.est in ("dropped", "lagged", "walker"), rows)
+    @printf(io, "Mean (scatter of the seed means / Γ-method error)² over all horizons and step sizes: %s; tau_int = %.2f to %.2f configurations.\n\n",
+            join((@sprintf("%.2f (%s)", mean((r.err_scatter / r.err)^2 for r in allr if r.est == e), e) for e in ("dropped", "lagged", "walker")), ", "),
+            minimum(r.tau for r in allr), maximum(r.tau for r in allr))
+    println(io, "| L | beta | walker | integrator | eps/eps_max | <|ζ|²> | median |ζ|² | kurtosis of ∇g·ζ | max |∇g·ζ| | Var dropped | Var lagged | Var walker | Var standard |")
+    println(io, "|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for i in infos, q in sort(collect(eachindex(i.epss)), by = q -> i.epss[q])
+        key = (i.L, i.beta, i.walker, i.integrator)
+        g = only(filter(r -> keyof(r) == key && r.q == q && r.j == jh(i), diag))
+        @printf(io, "| %d | %g | %s | %s | %.3f | %.3g | %.3g | %.1f | %.3g | %.4g | %.4g | %.4g | %.4g |\n", i.L, i.beta, wname(i.walker), i.integrator, i.xs[q], g.mean_z2, g.median_z2,
+                g.kurt_dropped, g.max_abs_d, g.var_dropped, g.var_lagged, g.var_walker, i.var_std_single)
+    end
 end

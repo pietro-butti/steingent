@@ -11,9 +11,12 @@
 #   lagged     dropped + (⟨O(θ_0) O(θ_T)⟩ - ⟨O(θ_0)⟩⟨O(θ_T)⟩)/V
 #   walker     dropped + (⟨O(θ_0) W_T⟩ - ⟨O(θ_0)⟩⟨W_T⟩)/V           W_T = mean of O over the plain walkers
 # Errors: Γ-method (ADerrors.jl) on per-configuration series, every seed a separate ensemble ID.
-# Step size (when a parameter has several step sizes): generalised least-squares fit a + b eps² with the
-# covariance of the step sizes (same configurations), value a at eps = 0; check a + b eps² + c eps⁴ (through
-# three points). Variance ratio = (error of standard / error of the estimator)² on the same configurations.
+# Step size (when a parameter has several step sizes): generalised least-squares fits with the covariance of the
+# step sizes (same configurations), value a at eps = 0, for the forms a + b eps², a + b eps⁴, a constant, and
+# a + b eps² + c eps⁴ through three points. Headline form: a + b eps² for leapfrog and OMF2, a + b eps⁴ for OMF4
+# (decision of the lead, 2026-12-09). Variance ratio = (error of standard / error of the estimator)² on the same
+# configurations. A second pass per (L, β) (`--headline` mode) holds all variants in one process at the headline
+# horizon, so that differences between variants at eps → 0 carry the correlation through the shared configurations.
 # Cost (needs g1b_cost.csv in the output directory): a side run to horizon T_j takes j n steps;
 #   side/generation = j n (tangent step + N_w plain steps for the walker average) / generation of a configuration,
 #   merit = variance ratio × generation / (generation + side run).
@@ -22,6 +25,8 @@
 using Lattice, ADerrors, Printf, Statistics, Serialization, LinearAlgebra
 
 const TREATMENTS = ("dropped", "lagged", "walker")
+const HEADLINE_TSB = 2.0                       # headline horizon T sqrt(β) (decision of the lead, 2026-12-09)
+headline_form(integrator) = integrator == "omf4" ? "eps4" : "eps2"
 
 function primaries(reps, ids, n, qs, js, μ)
     R = length(reps)
@@ -68,14 +73,31 @@ function plain(o, qs, js, V, μ)
     return d
 end
 
-# generalised least squares y = a + b x with covariance C: coefficients of a and b as linear combinations of y
-function gls_coefficients(x, C)
-    X = hcat(ones(length(x)), x)
+# generalised least squares y = X c with covariance C: the rows of M give the parameters as linear combinations of y
+function gls(X, C)
     Wm = inv(Symmetric(C))
-    M = inv(X' * Wm * X) * X' * Wm
-    return M[1, :], M[2, :], Wm
+    return inv(X' * Wm * X) * X' * Wm, Wm
 end
 lagrange0(x) = [prod(-x[k] / (x[i] - x[k]) for k in eachindex(x) if k != i) for i in eachindex(x)]
+
+# all forms of the step-size extrapolation for the values y (uwreal, smallest step first) at step sizes eps
+function extrapolations(y, eps)
+    C = ADerrors.cov(y); v = value.(y); n = length(y)
+    out = Dict{String,NamedTuple}()
+    for (name, X) in (("eps2", hcat(ones(n), eps .^ 2)), ("eps4", hcat(ones(n), eps .^ 4)), ("const", reshape(ones(n), n, 1)))
+        M, Wm = gls(X, C)
+        a = sum(M[1, k] * y[k] for k in 1:n); uwerr(a)
+        r = v .- X * (M * v)
+        out[name] = (u = a, val = value(a), err = ADerrors.err(a), slope = size(X, 2) == 2 ? (M*v)[2] : 0.0, chi2 = r' * Wm * r, dof = n - size(X, 2))
+    end
+    if n >= 3
+        l = lagrange0(eps .^ 2); q = sum(l[k] * y[k] for k in 1:n); uwerr(q)
+        out["quad"] = (u = q, val = value(q), err = ADerrors.err(q), slope = 0.0, chi2 = 0.0, dof = n - 3)
+    end
+    corr = maximum(abs(C[i, k]) / sqrt(C[i, i] * C[k, k]) for i in 1:n for k in 1:n if i != k)
+    shift = maximum(abs(v[k] - out["const"].val) / sqrt(C[k, k]) for k in 1:n)      # largest shift from the constant, in units of the error
+    return out, corr, shift
+end
 
 function analyse_variant(dir)
     files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(dir; join = true)))
@@ -112,18 +134,16 @@ function analyse_variant(dir)
     for p in unique(ps)
         q_p = sort([q for q in qs if ps[q] == p], by = q -> epss[q])
         length(q_p) >= 2 || continue
-        e2 = epss[q_p] .^ 2
         for est in ("dropped", "reslag", "reswalk", "lagged", "walker", "plaqT"), j in js
             y = [d["$(est)_$(q)_$j"] for q in q_p]
-            C = ADerrors.cov(y)
-            ca, cb, Wm = gls_coefficients(e2, C)
-            a = sum(ca[k] * y[k] for k in eachindex(y)); uwerr(a)
-            b = sum(cb[k] * value(y[k]) for k in eachindex(y))
-            r = value.(y) .- (value(a) .+ b .* e2)
-            l = lagrange0(e2); qa = sum(l[k] * y[k] for k in eachindex(y)); uwerr(qa)
+            f, corr, shift = extrapolations(y, epss[q_p])
+            h = f[headline_form(iname)]; qd = get(f, "quad", f["eps2"])
             push!(ext, (L = L, beta = β, walker = walker, integrator = iname, est = est, p = p, j = j, Tsb = j * unit, neps = length(q_p),
-                        val = value(a), err = ADerrors.err(a), slope = b, chi2 = r' * Wm * r, quad = value(qa), quad_err = ADerrors.err(qa),
-                        corr_max = maximum(abs(C[i, k]) / sqrt(C[i, i] * C[k, k]) for i in eachindex(y) for k in eachindex(y) if i != k)))
+                        form = headline_form(iname), val = h.val, err = h.err, chi2 = h.chi2, tau = mean(taui(h.u, id) for id in ids),
+                        val2 = f["eps2"].val, err2 = f["eps2"].err, chi2_2 = f["eps2"].chi2, slope2 = f["eps2"].slope,
+                        val4 = f["eps4"].val, err4 = f["eps4"].err, chi2_4 = f["eps4"].chi2, slope4 = f["eps4"].slope,
+                        valc = f["const"].val, errc = f["const"].err, chi2_c = f["const"].chi2, quad = qd.val, quad_err = qd.err,
+                        corr_max = corr, shift_max = shift))
         end
     end
 
@@ -151,8 +171,60 @@ function analyse_variant(dir)
     return (rows = rows, ext = ext, diag = diag, info = info)
 end
 
+# all variants of one (L, β) at the headline horizon in one process: values at eps → 0 and their differences
+function analyse_headline(pointdir)
+    vals = Dict{Tuple{String,String,String},uwreal}(); meta = Dict{Tuple{String,String},Any}(); allids = String[]
+    L = 0; β = 0.0
+    for vd in sort(filter(isdir, readdir(pointdir; join = true)))
+        files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(vd; join = true)))
+        reps = [load_ensemble(f) for f in files]; sort!(reps, by = r -> r[1]["seed"])
+        m = reps[1][1]; L = m["L1"]; β = m["beta"]; V = L^2
+        ps = Float64.(m["param_list"]); epss = Float64.(m["eps_list"]); nq = length(ps)
+        length(unique(ps)) == 1 && nq >= 2 || continue
+        jh = round(Int, HEADLINE_TSB / m["unit"])
+        ids = [string("g1b_L", L, "_b", β, "_s", mm["seed"]) for (mm, _) in reps]          # shared by all variants: same configurations
+        allids = ids
+        μ = mean(mean(o["O0"]) for (_, o) in reps)
+        d = derived(primaries(reps, ids, m["n_conf"], 1:nq, jh:jh, μ), 1:nq, jh:jh, V, μ)
+        q_p = sort(collect(1:nq), by = q -> epss[q])
+        for est in ("lagged", "walker")
+            y = [d["$(est)_$(q)_$jh"] for q in q_p]
+            for u in y
+                uwerr(u)
+            end
+            f, _, _ = extrapolations(y, epss[q_p])
+            vals[(m["walker"], m["integrator"], est)] = f[headline_form(m["integrator"])].u
+        end
+        meta[(m["walker"], m["integrator"])] = m
+    end
+    pairs = [(("hmc", "leapfrog"), ("hmc", "omf2")), (("smd", "leapfrog"), ("smd", "omf2")), (("hmc", "omf2"), ("smd", "omf2")),
+             (("hmc", "leapfrog"), ("smd", "leapfrog")), (("hmc", "omf4"), ("hmc", "omf2"))]
+    out = NamedTuple[]
+    for est in ("lagged", "walker"), (a, b) in pairs
+        haskey(vals, (a..., est)) && haskey(vals, (b..., est)) || continue
+        ua = vals[(a..., est)]; ub = vals[(b..., est)]
+        df = ua - ub; uwerr(df); uwerr(ua); uwerr(ub)
+        C = ADerrors.cov([ua, ub])
+        push!(out, (L = L, beta = β, est = est, a = a[1] * "_" * a[2], b = b[1] * "_" * b[2], val_a = value(ua), err_a = ADerrors.err(ua),
+                    val_b = value(ub), err_b = ADerrors.err(ub), diff = value(df), err = ADerrors.err(df), pull = value(df) / ADerrors.err(df),
+                    corr = C[1, 2] / sqrt(C[1, 1] * C[2, 2])))
+    end
+    # average over the variants (leapfrog and OMF2, both walkers) with equal weights, for information
+    for est in ("lagged", "walker")
+        ks = [k for k in keys(vals) if k[3] == est && k[2] != "omf4"]
+        length(ks) >= 2 || continue
+        av = sum(vals[k] for k in ks) / length(ks); uwerr(av)
+        push!(out, (L = L, beta = β, est = est, a = "mean", b = string(length(ks), " variants"), val_a = value(av), err_a = ADerrors.err(av),
+                    val_b = NaN, err_b = NaN, diff = NaN, err = NaN, pull = NaN, corr = NaN))
+    end
+    return out
+end
+
 if length(ARGS) >= 1 && ARGS[1] == "--variant"
     serialize(ARGS[2], analyse_variant(ARGS[3]))
+    exit(0)
+elseif length(ARGS) >= 1 && ARGS[1] == "--headline"
+    serialize(ARGS[2], analyse_headline(ARGS[3]))
     exit(0)
 end
 
@@ -214,10 +286,10 @@ function enrich(r, n)
     vr = (sd.err / r.err)^2
     return merge(r, (exact = ex, pull = (r.val - ex) / r.err, var_ratio = vr, steps = steps,
                      nforce_tangent = steps * inf.nforce_per_step + 1, nforce_walkers = inf.n_walkers * (steps * inf.nforce_per_step + 1),
-                     side_over_gen = side, merit = vr / (1 + side)))
+                     side_over_gen = side, side_ms = c === nothing ? NaN : side * c.gen_ms, merit = vr / (1 + side)))
 end
 rows = [r.q == 0 ? merge(r, (exact = exv(r.L, r.beta, r.est), pull = (r.val - exv(r.L, r.beta, r.est)) / r.err, var_ratio = 1.0, steps = 0,
-                              nforce_tangent = 0, nforce_walkers = 0, side_over_gen = 0.0, merit = 1.0)) : enrich(r, r.n) for r in rows0]
+                              nforce_tangent = 0, nforce_walkers = 0, side_over_gen = 0.0, side_ms = 0.0, merit = 1.0)) : enrich(r, r.n) for r in rows0]
 # cost of a value at eps → 0: the side runs at all step sizes of that parameter
 ext = map(ext0) do r
     key = (r.L, r.beta, r.walker, r.integrator); inf = infod[key]; sd = stdd[key]
@@ -227,8 +299,28 @@ ext = map(ext0) do r
     side_w = c === nothing ? NaN : r.j * nsum * inf.n_walkers * c.plain_us_per_step / 1e3 / c.gen_ms
     side = r.est == "walker" ? side_t + side_w : side_t
     vr = (sd.err / r.err)^2
-    merge(r, (exact = ex, pull = (r.val - ex) / r.err, pull_quad = (r.quad - ex) / r.quad_err, var_ratio = vr,
-              nforce_tangent = r.j * nsum * inf.nforce_per_step + r.neps, side_over_gen = side, merit = vr / (1 + side)))
+    merge(r, (exact = ex, pull = (r.val - ex) / r.err, pull2 = (r.val2 - ex) / r.err2, pull4 = (r.val4 - ex) / r.err4, pullc = (r.valc - ex) / r.errc,
+              pull_quad = (r.quad - ex) / r.quad_err, var_ratio = vr, nforce_tangent = r.j * nsum * inf.nforce_per_step + r.neps,
+              nforce_walkers = inf.n_walkers * (r.j * nsum * inf.nforce_per_step + r.neps), side_over_gen = side,
+              side_ms = c === nothing ? NaN : side * c.gen_ms, gen_ms = c === nothing ? NaN : c.gen_ms, merit = vr / (1 + side)))
+end
+# differences between variants at eps → 0 (headline horizon), when there are step sizes to extrapolate
+cross = NamedTuple[]
+if !isempty(ext)
+    for pd in sort(filter(isdir, readdir(datadir; join = true)))
+        tmp = tempname()
+        run(`$(Base.julia_cmd()) --project=$(Base.active_project()) $(@__FILE__) --headline $tmp $pd`)
+        append!(cross, deserialize(tmp)); rm(tmp)
+    end
+end
+# cost of one independent configuration (extra check 5a), if g1b_baseline.csv is there
+base = Dict{Tuple{Int,Float64},NamedTuple}()
+if isfile(joinpath(outdir, "g1b_baseline.csv"))
+    lines = readlines(joinpath(outdir, "g1b_baseline.csv")); hdr = Symbol.(split(lines[1], ","))
+    for l in lines[2:end]
+        c = parse.(Float64, split(l, ","))
+        base[(Int(c[1]), c[2])] = NamedTuple{Tuple(hdr[3:end])}(Tuple(c[3:end]))
+    end
 end
 
 function fmt(v, e)
@@ -249,6 +341,7 @@ end
 skey(r) = (r.L, r.beta, r.walker, r.integrator, r.p, r.eps, r.est, r.j)
 write_csv("g1b_$(prefix)_points.csv", sort(rows, by = skey))
 write_csv("g1b_$(prefix)_extrap.csv", sort(ext, by = r -> (r.L, r.beta, r.walker, r.integrator, r.p, r.est, r.j)))
+write_csv("g1b_$(prefix)_cross.csv", cross)
 write_csv("g1b_$(prefix)_diag.csv", sort(diag, by = r -> (r.L, r.beta, r.walker, r.integrator, r.p, r.eps, r.j)))
 include(joinpath(@__DIR__, "g1b_tables.jl"))          # markdown tables
-write_tables(rows, ext, diag, infos, exact, datadir, outdir, prefix)
+write_tables(rows, ext, diag, infos, cross, base, exact, datadir, outdir, prefix)

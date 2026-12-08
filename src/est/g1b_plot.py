@@ -7,7 +7,7 @@
 #   row 1: deviation from exact, (value - exact)/exact in per cent, of the values at eps → 0 at the headline horizon, per variant;
 #   row 2: step-size dependence of the walker average at the headline horizon, with the fits;
 #   row 3: variance ratio of the walker average (eps → 0) against the horizon.
-# Colour = walker (HMC-like, SMD); filled marker = leapfrog, open marker = OMF2; OMF4 in grey.
+# Colour = walker (HMC-like, SMD); filled marker = leapfrog (lf), open marker = OMF2; OMF4 in grey.
 
 import csv
 import sys
@@ -50,8 +50,8 @@ pts, ext = read("points"), read("extrap")
 points = sorted({(int(r["L"]), r["beta"]) for r in ext})
 variants = [v for v in (("hmc", "leapfrog"), ("hmc", "omf2"), ("smd", "leapfrog"), ("smd", "omf2"), ("hmc", "omf4"))
             if any(r["walker"] == v[0] and r["integrator"] == v[1] for r in ext)]
-VN = {("hmc", "leapfrog"): "HMC-like\nleapfrog", ("hmc", "omf2"): "HMC-like\nOMF2", ("smd", "leapfrog"): "SMD\nleapfrog",
-      ("smd", "omf2"): "SMD\nOMF2", ("hmc", "omf4"): "HMC-like\nOMF4"}
+VN = {("hmc", "leapfrog"): "HMC\nlf", ("hmc", "omf2"): "HMC\nOMF2", ("smd", "leapfrog"): "SMD\nlf",
+      ("smd", "omf2"): "SMD\nOMF2", ("hmc", "omf4"): "HMC\nOMF4"}
 
 
 def style(w, i):
@@ -77,7 +77,7 @@ for c, (L, b) in enumerate(points):
             r = [r for r in E if r["walker"] == w and r["integrator"] == i and r["est"] == est and abs(r["Tsb"] - HEAD) < 1e-9][0]
             ax.errorbar([k + dx], [100 * (r["val"] - exact) / exact], yerr=[100 * r["err"] / exact], color=col, marker=mk, mec=SURF, mew=0.7, ms=6, elinewidth=1.2)
     ax.set_xticks(range(len(vs)))
-    ax.set_xticklabels([VN[v] for v in vs], fontsize=6.5)
+    ax.set_xticklabels([VN[v] for v in vs], fontsize=6.8)
     ax.set_xlim(-0.5, len(vs) - 0.5)
     ax.set_title(f"L = {L}, β = {b:g}" + ("  (*)" if (L, b) == (8, 2.0) else ""), color=INK)
     ax.grid(axis="x", visible=False)

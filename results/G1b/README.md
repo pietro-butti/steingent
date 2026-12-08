@@ -30,14 +30,43 @@ eps/eps_max ∈ {0.2, 0.3, 0.45}. With u = 2 the three step sizes are within 5 %
 A trajectory length or horizon that is not a multiple of 2/sqrt(β) needs other n (for τ sqrt(β) = 1: leapfrog 7, 5, 3
 steps per trajectory, eps/eps_max = 0.202, 0.283, 0.471; OMF2 6, 4, 3: 0.185, 0.277, 0.370; OMF4 5, 3, 2: 0.180, 0.300, 0.450).
 
-## Order of work and status
+## Decisions of the lead (2026-12-09), fixed before production
 
-1. Deterministic checks: `julia --project=. src/est/g1b_checks.jl`; statistical checks:
-   `julia -t 4 --project=. src/est/g1b_stat_checks.jl results/G1/hmc/data/ens results/G1b 2500` → `g1b_stat_checks.md`.
-2. Cost per step: `julia --project=. src/est/g1b_cost.jl results/G1b` → `g1b_cost.md`.
-3. Pilot at L = 8, β = 2: `sh results/G1b/run_pilot.sh 4`, then
-   `julia --project=. src/est/g1b_analysis.jl results/G1b/data/pilot results/G1b pilot` → `g1b_pilot_table.md`,
-   `python3 src/est/g1b_pilot_plot.py results/G1b` → `g1b_pilot.png`.
-4. **Stop:** the lead fixes γ, τ and the headline horizon. Production has not been started.
+- HMC-like: τ sqrt(β) = 1; SMD: γ/sqrt(β) = 2; headline horizon T sqrt(β) = 2; N_w = 4.
+- Steps per T sqrt(β) = 2: leapfrog 24, 14, 10 (eps/eps_max = 0.118, 0.202, 0.283); OMF2 12, 8, 6 (0.185, 0.277, 0.370);
+  OMF4 10, 6, 4 (0.180, 0.300, 0.450; HMC-like, L = 8 only).
+- Extrapolation: a + b eps² for leapfrog and OMF2; a + b eps⁴ for OMF4, with a + b eps² next to it and a constant when the
+  shifts are below the errors at all three steps.
+- L = 8, β = 2: the pilot used the same configurations to choose the settings; the production uses new momentum draws
+  (noise offset 1) and the point is labelled "pilot data reused".
+- Extra checks, not part of the headline: 5a (spacing of the configurations, cost of an independent configuration),
+  5b (variance of "dropped" at β = 1 for L = 4 and 8).
 
-Wilson loops 1×2 and 2×2 are skipped: `reference/` has their values but not their exact d/dβ.
+## Commands
+
+    julia --project=. src/est/g1b_checks.jl                                                    # deterministic checks
+    julia -t 4 --project=. src/est/g1b_stat_checks.jl results/G1/hmc/data/ens results/G1b 2500 # g1b_stat_checks.md
+    julia --project=. src/est/g1b_cost.jl results/G1b                                          # g1b_cost.md (idle machine)
+    sh results/G1b/run_pilot.sh 4                                                              # pilot, L = 8, β = 2
+    julia --project=. src/est/g1b_analysis.jl results/G1b/data/pilot results/G1b pilot         # g1b_pilot_table.md
+    python3 src/est/g1b_pilot_plot.py results/G1b                                              # g1b_pilot.png
+    sh results/G1b/run_baseline.sh 4                                                           # extra check 5a: histories (B's driver)
+    julia --project=. src/est/g1b_baseline.jl results/G1b/data/baseline results/G1b            # g1b_baseline.md
+    sh results/G1b/run_production.sh 4                                                         # production, 18 runs, 29 min on 4 cores
+    julia --project=. src/est/g1b_analysis.jl results/G1b/data/prod results/G1b prod           # g1b_prod_table.md (needs g1b_cost.csv, g1b_baseline.csv)
+    python3 src/est/g1b_plot.py results/G1b prod                                               # g1b_prod_headline.png
+
+## Files
+
+- `g1b_prod_table.md`: production results (headline against exact, OMF4 forms, agreement between variants, step-size
+  bias, cost and merit, extra checks 5a and 5b, all horizons, diagnostics). `g1b_prod_points.csv`, `g1b_prod_extrap.csv`,
+  `g1b_prod_cross.csv`, `g1b_prod_diag.csv`: the numbers behind it. `g1b_prod_headline.png`: plot.
+- `g1b_baseline.md`, `g1b_baseline.csv`: extra check 5a.
+- `g1b_pilot_table.md`, `g1b_pilot_*.csv`, `g1b_pilot.png`: pilot. `g1b_stat_checks.md`, `g1b_cost.md`: checks and cost.
+- `data/`: side-run histories and the baseline histories (JLD2, not in git).
+
+## Status (2026-12-09)
+
+Checks, pilot, production and the extra checks are done. Production with code 25ad1d4, pilot with 79937c9.
+Summary in `ledger/C.md`. Pass or fail is the lead's call. Wilson loops 1×2 and 2×2 are skipped: `reference/` has their
+values but not their exact d/dβ. G2 is not opened.

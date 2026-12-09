@@ -1,10 +1,11 @@
 # G2a / G2b analysis: growth rates of the unforced tangent, tails, and the curvature diagnostics.
 #
 # Run from the repository root (one process per point: ADerrors keeps all data):
-#     julia --project=. src/est/g2a_analysis.jl results/G2/data/pilot/L8_b2.0 results/G2 pilot_L8_b2 [T1,T2 of the fit window; default none]
+#     julia --project=. src/est/g2a_analysis.jl results/G2/data/pilot/L8_b2.0 results/G2 pilot_L8_b2 ["T1,T2;T1,T2;..." fit windows; default none]
 #
-# Input: the files of g2a_run.jl in <datadir>/<walker>_omf2/. Every seed of the ensemble is a replica (ADerrors ensemble ID);
-# the walkers of a seed are a series in the order of the configurations. Times and rates are in units of sqrt(β):
+# Input: the files of g2a_run.jl in <datadir>/<walker>_omf2/. Every seed of the ensemble is a replica (ADerrors ensemble ID, the same
+# for all settings, so that differences between settings keep the correlation through the shared configurations); the series of a
+# seed runs over its configurations (walkers of the same configuration are averaged first). Times and rates are in units of sqrt(β):
 # t = T sqrt(β), and a rate r means growth like exp(r t). Every tangent starts with |ζ_θ(0)| = 1, ζ_π(0) = 0.
 #
 # Per setting (walker, parameter, step size) and horizon t:
@@ -16,8 +17,9 @@
 #   Hill tail index α of |ζ_θ(t)|² from the largest k = N/100 values (N/200 and N/50 next to it), error α/sqrt(k);
 #   reliability of the sample mean: mean/median, N_eff = (Σx)²/Σx², share of Σx carried by the largest walker and by the top 1 %;
 #   Γ-method error of lnE2 against the scatter of the replica values.
-# Fit window [T1, T2] (if given): least-squares slope of lnE2, Elog, lnmed against t over the horizons in the window (unweighted;
-# it is a fixed linear combination, so the error is propagated exactly, with the correlations between horizons).
+# Fit windows [T1, T2] (if given): least-squares slope of lnE2, Elog, lnmed against t over the horizons in the window (unweighted;
+# it is a fixed linear combination, so the error is propagated exactly, with the correlations between horizons). For every window the
+# difference of the rates between the step sizes is given with its error.
 # G2b: (i) the walkers with the largest |ζ_θ(t)| (top 1 %) against all walkers: minimum over the path of min_P cos θ_P, number of
 # plaquettes with cos θ_P < 0 (path average and maximum), fraction with Q(t) ≠ Q(0); (ii) the same rates for the H+ tangent.
 # Writes g2a_<tag>.md, g2a_<tag>_rates.csv, g2a_<tag>_fit.csv, g2a_<tag>_cause.csv in the output directory.
@@ -25,7 +27,7 @@
 using Lattice, ADerrors, Printf, Statistics
 
 datadir = rstrip(ARGS[1], '/'); outdir = ARGS[2]; tag = ARGS[3]
-window = length(ARGS) >= 4 ? Tuple(parse.(Float64, split(ARGS[4], ","))) : nothing
+windows = length(ARGS) >= 4 ? [Tuple(parse.(Float64, split(w, ","))) for w in split(ARGS[4], ";")] : Tuple{Float64,Float64}[]
 
 function code_version()
     root = normpath(joinpath(@__DIR__, "..", ".."))
@@ -67,20 +69,22 @@ function jack(f, reps)
 end
 hill(xs, k) = (s = partialsort(xs, 1:k+1; rev = true); 1 / (sum(log.(s[1:k] ./ s[k+1])) / k))
 
-rates = NamedTuple[]; fits = NamedTuple[]; cause = NamedTuple[]; infos = NamedTuple[]
+rates = NamedTuple[]; fits = NamedTuple[]; cause = NamedTuple[]; infos = NamedTuple[]; slopes = Dict{Any,Any}()
 for wdir in sort(filter(isdir, readdir(datadir; join = true)))
     files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(wdir; join = true)))
     reps = [load_ensemble(f) for f in files]; R = length(reps)
     m = reps[1][1]; β = m["beta"]; L = m["L1"]; walker = m["walker"]; unit = m["unit"]; nh = m["n_hor"]; nc = m["n_conf"]
-    N = R * nc; ts = unit .* (1:nh)
+    nrep = get(m, "walkers_per_conf", 1)
+    N = R * nc * nrep; ts = unit .* (1:nh)
+    cmean(v) = nrep == 1 ? collect(Float64, v) : vec(sum(reshape(collect(Float64, v), nrep, nc); dims = 1)) ./ nrep     # mean over the walkers of a configuration
+    ids = [@sprintf("%s_s%d", tag, mm["seed"]) for (mm, _) in reps]
+    CUR_IDS[] = ids
     for q in eachindex(m["param_list"])
         p = m["param_list"][q]; er = m["eps_over_eps_max_list"][q]
         name = @sprintf("%s %g, eps/eps_max = %.3f", walker == "hmc" ? "HMC-like τ sqrt(β) =" : "SMD γ/sqrt(β) =", p, er)
-        ids = [@sprintf("%s_%s_%d_s%d", tag, walker, q, mm["seed"]) for (mm, _) in reps]
-        CUR_IDS[] = ids
         push!(infos, (walker = walker, p = p, er = er, eps = m["eps_list"][q], name = name, L = L, beta = β, N = N, R = R, code = m["code_version"],
                       seeds = [mm["seed"] for (mm, _) in reps], command = m["command"], noise = m["noise_offset"], seedw = [mm["seed_walkers"][q] for (mm, _) in reps],
-                      gauge = maximum(mm["gauge_component_list"][q] for (mm, _) in reps), hol = maximum(mm["holonomy_component_list"][q] for (mm, _) in reps),
+                      comp = [maximum(mm[key][q, k] for (mm, _) in reps) for key in ("gauge_rel", "gauge_abs", "holonomy_rel", "holonomy_abs"), k in 1:2], nrep = nrep,
                       nforce = sum(mm["nforce_list"][q] for (mm, _) in reps) / N, secs = sum(mm["seconds_side"][q] for (mm, _) in reps),
                       stride = m["conf_stride"], enscmd = m["ensemble_command"]))
         for (tang, key) in (("unforced", "Z2"), ("hplus", "Y2"))
@@ -89,11 +93,11 @@ for wdir in sort(filter(isdir, readdir(datadir; join = true)))
             for j in 1:nh
                 # scaled by the pooled mean, so that the series are of order one
                 sc = mean(mean(z[:, j]) for z in Z)
-                M = sum(uwreal(collect(Float64, Z[r][:, j] ./ sc), ids[r]) for r in 1:R) / R
+                M = sum(uwreal(cmean(Z[r][:, j] ./ sc), ids[r]) for r in 1:R) / R
                 lnE[j] = log(M) + log(sc)
                 lm = mean(mean(log.(z[:, j])) for z in Z)
-                l1 = sum(uwreal(collect(Float64, log.(Z[r][:, j]) .- lm), ids[r]) for r in 1:R) / R
-                l2 = sum(uwreal(collect(Float64, (log.(Z[r][:, j]) .- lm) .^ 2), ids[r]) for r in 1:R) / R
+                l1 = sum(uwreal(cmean(log.(Z[r][:, j]) .- lm), ids[r]) for r in 1:R) / R
+                l2 = sum(uwreal(cmean((log.(Z[r][:, j]) .- lm) .^ 2), ids[r]) for r in 1:R) / R
                 El[j] = l1 + lm; va[j] = l2 - l1 * l1
             end
             medf(rs) = [log(median(reduce(vcat, [z[:, j] for z in rs]))) for j in 1:nh]
@@ -119,17 +123,19 @@ for wdir in sort(filter(isdir, readdir(datadir; join = true)))
                               share_top1pct = sum(sx[1:k]) / sum(x), err_scatter = std(repl) / sqrt(R),
                               tau_int = (uv(lnE[j]); mean(taui(lnE[j], id) for id in ids))))
             end
-            if window !== nothing
-                sel = [j for j in 1:nh if window[1] - 1e-9 <= ts[j] <= window[2] + 1e-9]
-                tt = ts[sel]; c = (tt .- mean(tt)) ./ sum((tt .- mean(tt)) .^ 2)          # least-squares slope = Σ c_j y_j
-                sl(v) = uv(sum(c[i] * v[sel[i]] for i in eachindex(sel)))
-                g2 = sl(lnE); l2 = sl(El); gapw = sl([lnE[j] - El[j] for j in 1:nh])
-                lnf = sl([El[j] + va[j] / 2 for j in 1:nh])
-                md, dmd = jack(rs -> (x = medf(rs); [sum(c[i] * x[sel[i]] for i in eachindex(sel))]), Z)
-                # straight-line check: largest deviation of lnE2 from the fitted line, in units of its error
+            for window in windows
+                jsel = [j for j in 1:nh if window[1] - 1e-9 <= ts[j] <= window[2] + 1e-9]
+                tt = ts[jsel]; c = (tt .- mean(tt)) ./ sum((tt .- mean(tt)) .^ 2)          # least-squares slope = Σ c_j y_j
+                slu(v) = sum(c[i] * v[jsel[i]] for i in eachindex(jsel))
+                ug2 = slu(lnE); ul2 = slu(El)
+                g2 = uv(ug2); l2 = uv(ul2); gapw = uv(ug2 - ul2)
+                lnf = uv(slu([El[j] + va[j] / 2 for j in 1:nh]))
+                md, dmd = jack(rs -> (x = medf(rs); [sum(c[i] * x[jsel[i]] for i in eachindex(jsel))]), Z)
+                slopes[(walker, p, er, tang, window)] = (ug2, ul2)
                 push!(fits, (walker = walker, p = p, eps_ratio = er, tangent = tang, t1 = window[1], t2 = window[2], gamma2 = g2[1], d_gamma2 = g2[2],
                              twoLambda = l2[1], d_twoLambda = l2[2], median_rate = md[1], d_median_rate = dmd[1],
-                             gamma2_lognormal = lnf[1], d_gamma2_lognormal = lnf[2], gap = gapw[1], d_gap = gapw[2]))
+                             gamma2_lognormal = lnf[1], d_gamma2_lognormal = lnf[2], gap = gapw[1], d_gap = gapw[2],
+                             n_eff_end = sum(Z[r][i, jsel[end]] for r in 1:R, i in 1:nc*nrep)^2 / sum(Z[r][i, jsel[end]]^2 for r in 1:R, i in 1:nc*nrep)))
             end
         end
         # G2b (i): top 1 % in |ζ_θ(t)| against all
@@ -137,7 +143,7 @@ for wdir in sort(filter(isdir, readdir(datadir; join = true)))
             z = reduce(vcat, [o["Z2_$q"][:, j] for (_, o) in reps])
             mc = reduce(vcat, [o["mincos_$q"][:, j] for (_, o) in reps]); na = reduce(vcat, [o["negavg_$q"][:, j] for (_, o) in reps])
             nm = reduce(vcat, [o["negmax_$q"][:, j] for (_, o) in reps])
-            dq = reduce(vcat, [o["Q_$q"][:, j] .!= o["Q0"] for (_, o) in reps])
+            dq = reduce(vcat, [o["Q_$q"][:, j] .!= repeat(o["Q0"]; inner = nrep) for (_, o) in reps])
             k = N ÷ 100; top = partialsortperm(z, 1:k; rev = true)
             se(v) = std(v) / sqrt(length(v))
             push!(cause, (walker = walker, p = p, eps_ratio = er, t = ts[j],
@@ -166,34 +172,48 @@ io = IOBuffer()
 i1 = infos[1]
 println(io, "# G2a/G2b: unforced tangent, L = ", i1.L, ", β = ", i1.beta, " (", tag, ")\n")
 println(io, "Generated by `julia --project=. src/est/g2a_analysis.jl ", join(ARGS, " "), "`, analysis code ", code_version(), ".")
-println(io, "Walkers: ", i1.N, " per setting (", i1.R, " seeds × ", i1.N ÷ i1.R, ", every ", i1.stride, ". stored configuration), OMF2, no accept/reject, run code ", join(unique(i.code for i in infos), ", "),
+println(io, "Walkers: ", i1.N, " per setting (", i1.R, " seeds × ", i1.N ÷ (i1.R * i1.nrep), " configurations × ", i1.nrep, ", every ", i1.stride, ". stored configuration), OMF2, no accept/reject, run code ", join(unique(i.code for i in infos), ", "),
         ", noise offset ", i1.noise, ".")
 println(io, "Times and rates in units of sqrt(β): t = T sqrt(β); |ζ_θ(0)| = 1. Errors: Γ-method with the seeds as replicas; median: jackknife over the seeds.")
-@printf(io, "Automatic Γ-method window failed (window then fixed to one lag) in %d of %d error analyses; tau_int of E|ζ|²: %.2f to %.2f walkers.\n\n",
+@printf(io, "Automatic Γ-method window failed (window then fixed to one lag) in %d of %d error analyses; tau_int of E|ζ|²: %.2f to %.2f configurations.\n\n",
         N_FALLBACK[], N_UWERR[], extrema(r.tau_int for r in rates)...)
 println(io, "## Runs\n")
-println(io, "| setting | eps sqrt(β) | seeds | walker seeds (first, last) | force evaluations per walker | core s | gauge component | holonomy component |")
-println(io, "|---|---|---|---|---|---|---|---|")
+println(io, "| setting | eps sqrt(β) | seeds | walker seeds (first, last) | force evaluations per walker | core s | unforced: gauge rel / abs | holonomy rel / abs | H+: gauge rel / abs | holonomy rel / abs |")
+println(io, "|---|---|---|---|---|---|---|---|---|---|")
 for i in infos
-    @printf(io, "| %s | %.4f | %d-%d | %d, %d | %.0f | %.0f | %.1e | %.1e |\n", i.name, i.eps * sqrt(i.beta), minimum(i.seeds), maximum(i.seeds), i.seedw[1], i.seedw[end], i.nforce, i.secs, i.gauge, i.hol)
+    @printf(io, "| %s | %.4f | %d-%d | %d, %d | %.0f | %.0f | %.1e / %.1e | %.1e / %.1e | %.1e / %.1e | %.1e / %.1e |\n", i.name, i.eps * sqrt(i.beta), minimum(i.seeds), maximum(i.seeds),
+            i.seedw[1], i.seedw[end], i.nforce, i.secs, i.comp[1, 1], i.comp[2, 1], i.comp[3, 1], i.comp[4, 1], i.comp[1, 2], i.comp[2, 2], i.comp[3, 2], i.comp[4, 2])
 end
 println(io, "\nCommands:\n")
 for c in unique(i.command for i in infos)
     println(io, "    ", c)
 end
 println(io, "\nEnsemble: `", i1.enscmd, "` (and the other seeds).")
-println(io, "`gauge`, `holonomy`: largest component of ζ_θ, ζ_π outside range(Bᵀ) at the last horizon, relative to |ζ| (both tangents, all walkers).\n")
+println(io, "`gauge`, `holonomy`: largest component of ζ_θ, ζ_π outside range(Bᵀ) at the last horizon over all walkers; `rel`: relative to the norm at that time,")
+println(io, "`abs`: in units of |ζ_θ(0)| = 1.\n")
 
 sel(tab; kw...) = filter(r -> all(getfield(r, k) == v for (k, v) in kw), tab)
-if window !== nothing
+for window in windows
     println(io, "## Fit window t in [", window[1], ", ", window[2], "]: rates\n")
-    println(io, "Least-squares slopes over the horizons in the window. `gap` = γ_2 - 2Λ (must be ≥ 0). `lognormal` = slope of E ln|ζ|² + Var(ln|ζ|²)/2.\n")
-    println(io, "| setting | tangent | γ_2 | 2Λ | gap γ_2 - 2Λ | median rate | γ_2 lognormal |")
-    println(io, "|---|---|---|---|---|---|---|")
+    println(io, "Least-squares slopes over the horizons in the window. `gap` = γ_2 - 2Λ (must be ≥ 0). `lognormal` = slope of E ln|ζ|² + Var(ln|ζ|²)/2.")
+    println(io, "`N_eff` = (Σ|ζ|²)²/Σ|ζ|⁴ at the last horizon of the window.\n")
+    println(io, "| setting | tangent | γ_2 | 2Λ | gap γ_2 - 2Λ | median rate | γ_2 lognormal | N_eff at the end |")
+    println(io, "|---|---|---|---|---|---|---|---|")
     for i in infos, tang in ("unforced", "hplus")
-        f = only(sel(fits; walker = i.walker, p = i.p, eps_ratio = i.er, tangent = tang))
-        @printf(io, "| %s | %s | %s | %s | %s | %s | %s |\n", i.name, tang, fmt(f.gamma2, f.d_gamma2), fmt(f.twoLambda, f.d_twoLambda), fmt(f.gap, f.d_gap),
-                fmt(f.median_rate, f.d_median_rate), fmt(f.gamma2_lognormal, f.d_gamma2_lognormal))
+        f = only(sel(fits; walker = i.walker, p = i.p, eps_ratio = i.er, tangent = tang, t1 = window[1], t2 = window[2]))
+        @printf(io, "| %s | %s | %s | %s | %s | %s | %s | %.0f |\n", i.name, tang, fmt(f.gamma2, f.d_gamma2), fmt(f.twoLambda, f.d_twoLambda), fmt(f.gap, f.d_gap),
+                fmt(f.median_rate, f.d_median_rate), fmt(f.gamma2_lognormal, f.d_gamma2_lognormal), f.n_eff_end)
+    end
+    ers = sort(unique(i.er for i in infos))
+    if length(ers) >= 2
+        println(io, "\nStep-size dependence, unforced tangent: rate at eps/eps_max = ", @sprintf("%.3f", ers[end]), " minus rate at ", @sprintf("%.3f", ers[1]), " (same configurations, independent draws).\n")
+        println(io, "| walker | Δγ_2 | pull | Δ(2Λ) | pull |")
+        println(io, "|---|---|---|---|---|")
+        for (wk, p) in unique((i.walker, i.p) for i in infos)
+            a = slopes[(wk, p, ers[end], "unforced", window)]; b = slopes[(wk, p, ers[1], "unforced", window)]
+            d1 = uv(a[1] - b[1]); d2 = uv(a[2] - b[2])
+            @printf(io, "| %s %g | %s | %+.2f | %s | %+.2f |\n", wk == "hmc" ? "HMC-like τ sqrt(β) =" : "SMD γ/sqrt(β) =", p, fmt(d1...), d1[1] / d1[2], fmt(d2...), d2[1] / d2[2])
+        end
     end
     println(io)
 end

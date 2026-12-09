@@ -3,21 +3,24 @@
 #
 # Run from the repository root, for example (pilot):
 #     julia -t 2 --project=. src/est/g2a_run.jl --ensdir results/G2/data/ens_g1/L8_b2.0 --walker smd --params 0.5,1,2 --unit 1 \
-#           --steps-per-unit 4,3 --n-hor 20 --n-conf 2500 --conf-stride 5 --noise-offset 0 --outdir results/G2/data --tag pilot
+#           --steps-per-unit 4,3 --n-hor 20 --n-conf 2500 --conf-stride 5 --walkers-per-conf 1 --noise-offset 0 --outdir results/G2/data --tag pilot
 #
 # Times are in units of 1/sqrt(β), as in g1b_run.jl:
 #   --unit u            horizon stride: T_j = j u / sqrt(β), j = 1..n-hor;
 #   --steps-per-unit    list of n: eps = u / (n sqrt(β));
 #   --params            list of p. HMC-like: trajectory length τ = p / sqrt(β) (full refresh, ζ_π → 0, at the start of every
 #                       trajectory). SMD: friction γ = p sqrt(β), refresh with c1 = exp(-γ eps) before every step.
-#   --n-conf, --conf-stride   per seed the configurations number stride, 2 stride, ..., n-conf × stride of the stored ones.
-# Every (p, n) pair is one setting; one walker per configuration and setting (G2Tangent.jl) carries two tangents on the same
+#   --n-conf, --conf-stride   per seed the configurations number stride, 2 stride, ..., n-conf × stride of the stored ones;
+#   --walkers-per-conf m      m walkers per configuration with independent momenta and start tangents (rows (i-1) m + 1 .. i m of
+#                             the output belong to configuration i; the analysis averages them before the Γ-method).
+# Every (p, n) pair is one setting; each walker (G2Tangent.jl) carries two tangents on the same
 # path, both started at ζ_θ = Bᵀw/|Bᵀw| (w ~ N(0,1) per plaquette), ζ_π = 0:
 #   tangent 1 (unforced):  ζ'' + γ ζ' + Hζ = 0 with H = Bᵀ diag(β cos θ_P) B;
 #   tangent 2 (H+, diagnostic intervention): the same with D = β max(cos θ_P, 0).
 # Recorded per walker at every horizon: |ζ_θ|², |ζ_π|² of both tangents; the minimum of min_P cos θ_P over the path so far;
 # the number of plaquettes with cos θ_P < 0 averaged over the force evaluations so far, and its maximum; Q. Also Q at the start,
-# and at the last horizon the gauge and holonomy components of ζ (relative to |ζ|).
+# and at the last horizon the gauge and holonomy components of ζ_θ, ζ_π of each tangent (largest over the walkers; absolute, i.e. in
+# units of |ζ_θ(0)| = 1, and relative to the norm at that time).
 # One file per seed (B's `save_ensemble`) in <outdir>/<tag>/<name of ensdir>/<walker>_omf2/ ; never overwritten.
 # Random numbers of seed s (< 1000), setting q, noise offset o: Xoshiro(1000000000 o + 10000000 v + 10000 s + q), v = 7 (HMC-like),
 # 8 (SMD) (the G1b runs use v = 1..6).
@@ -27,7 +30,7 @@ include(joinpath(@__DIR__, "SMDTangent.jl"))
 include(joinpath(@__DIR__, "G2Tangent.jl"))
 using .SMDTangent, .G2Tangent
 
-const FLAGS = ("ensdir", "walker", "params", "unit", "steps-per-unit", "n-hor", "n-conf", "conf-stride", "noise-offset", "outdir", "tag")
+const FLAGS = ("ensdir", "walker", "params", "unit", "steps-per-unit", "n-hor", "n-conf", "conf-stride", "walkers-per-conf", "noise-offset", "outdir", "tag")
 
 function parse_args(args)
     d = Dict{String,String}()
@@ -65,7 +68,7 @@ function config_files(ensfile)
     return [joinpath(dir, f) for f in fs]
 end
 
-function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, noff, outdir, ver, cmd)
+function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, nrep, noff, outdir, ver, cmd)
     emeta, _ = load_ensemble(ensfile)
     L = emeta["L1"]; beta = emeta["beta"]; seed = emeta["seed"]; V = L^2
     emeta["L1"] == emeta["L2"] && emeta["B1"] == L && emeta["B2"] == L || error("need a square lattice with B = L")
@@ -91,10 +94,11 @@ function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, n
     st = [1_000_000_000 * noff + 10_000_000 * vcode + 10_000 * seed + q for q in 1:nq]
     rng = [Xoshiro(x) for x in st]
     w = G2Walker(lat, [:unforced, :hplus])
-    A() = [zeros(n_conf, n_hor) for _ in 1:nq]
+    A() = [zeros(n_conf * nrep, n_hor) for _ in 1:nq]
     Z2 = A(); ZP2 = A(); Y2 = A(); YP2 = A(); MC = A(); NA = A(); NM = A(); QT = A()
     Q0 = zeros(n_conf); P0 = zeros(n_conf); idx = zeros(Int, n_conf)
-    gauge = zeros(nq); hol = zeros(nq); secs = zeros(nq); nforce = zeros(Int, nq); t_load = 0.0
+    gauge = zeros(nq, 2); hol = zeros(nq, 2); gabs = zeros(nq, 2); habs = zeros(nq, 2)      # [setting, tangent]
+    secs = zeros(nq); nforce = zeros(Int, nq); t_load = 0.0
     for i in 1:n_conf
         t0 = time_ns()
         f = files[i * stride]
@@ -103,8 +107,8 @@ function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, n
         idx[i] = parse(Int, split(basename(f)[1:end-5], "_")[end])
         Q0[i] = round(topological_charge(θ0, lat)); P0[i] = plaquette(θ0, lat)
         t_load += (time_ns() - t0) / 1e9
-        for q in 1:nq
-            t0 = time_ns(); s = set[q]; c2 = sqrt(1 - s.c1^2)
+        for q in 1:nq, m in 1:nrep
+            t0 = time_ns(); s = set[q]; c2 = sqrt(1 - s.c1^2); row = (i - 1) * nrep + m
             g2_start!(w, θ0, rng[q], lat); nf0 = w.nforce
             for j in 1:n_hor
                 for _ in 1:s.n
@@ -112,15 +116,16 @@ function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, n
                     g2_step!(w, integ, s.eps, beta, lat)
                 end
                 g2_kernel!(w, beta, lat)                 # the end point enters the diagnostics (reused by the next step)
-                Z2[q][i, j] = sum(abs2, w.ζθ[1].conf); ZP2[q][i, j] = sum(abs2, w.ζπ[1].conf)
-                Y2[q][i, j] = sum(abs2, w.ζθ[2].conf); YP2[q][i, j] = sum(abs2, w.ζπ[2].conf)
-                MC[q][i, j] = w.mincos; NA[q][i, j] = w.negsum / w.neval; NM[q][i, j] = w.negmax
-                QT[q][i, j] = round(topological_charge(w.θ, lat))
+                Z2[q][row, j] = sum(abs2, w.ζθ[1].conf); ZP2[q][row, j] = sum(abs2, w.ζπ[1].conf)
+                Y2[q][row, j] = sum(abs2, w.ζθ[2].conf); YP2[q][row, j] = sum(abs2, w.ζπ[2].conf)
+                MC[q][row, j] = w.mincos; NA[q][row, j] = w.negsum / w.neval; NM[q][row, j] = w.negmax
+                QT[q][row, j] = round(topological_charge(w.θ, lat))
             end
             for k in 1:2
                 nθ = sqrt(sum(abs2, w.ζθ[k].conf)); nπ = sqrt(sum(abs2, w.ζπ[k].conf) + beta * nθ^2)
-                g, h = gauge_holonomy_components(w.ζθ[k], lat); gauge[q] = max(gauge[q], g / nθ); hol[q] = max(hol[q], h / nθ)
-                g, h = gauge_holonomy_components(w.ζπ[k], lat); gauge[q] = max(gauge[q], g / nπ); hol[q] = max(hol[q], h / nπ)
+                g1, h1 = gauge_holonomy_components(w.ζθ[k], lat); g2, h2 = gauge_holonomy_components(w.ζπ[k], lat)
+                gauge[q, k] = max(gauge[q, k], g1 / nθ, g2 / nπ); hol[q, k] = max(hol[q, k], h1 / nθ, h2 / nπ)
+                gabs[q, k] = max(gabs[q, k], g1, g2); habs[q, k] = max(habs[q, k], h1, h2)
             end
             nforce[q] += w.nforce - nf0
             secs[q] += (time_ns() - t0) / 1e9
@@ -130,10 +135,11 @@ function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, n
         "beta" => beta, "L1" => L, "L2" => L, "B1" => L, "B2" => L, "bc" => "periodic", "seed" => seed,
         "algorithm" => "$walker walkers with unforced tangent on " * emeta["algorithm"] * " configurations", "walker" => walker,
         "integrator" => "omf2", "accept_reject" => false, "unit" => unit, "n_hor" => n_hor, "n_conf" => n_conf, "conf_stride" => stride,
+        "walkers_per_conf" => nrep,
         "tangents" => ["unforced", "hplus"], "param_list" => [s.p for s in set], "n_per_unit_list" => [s.n for s in set],
         "eps_list" => [s.eps for s in set], "c1_list" => [s.c1 for s in set], "n_refresh_list" => [s.n_refresh for s in set],
         "eps_over_eps_max_list" => [s.eps / eps_max(integ, beta) for s in set], "nforce_list" => nforce,
-        "gauge_component_list" => gauge, "holonomy_component_list" => hol,
+        "gauge_rel" => gauge, "holonomy_rel" => hol, "gauge_abs" => gabs, "holonomy_abs" => habs,
         "ensemble_file" => ensfile, "ensemble_code_version" => emeta["code_version"], "ensemble_command" => emeta["command"],
         "code_version" => ver, "command" => cmd, "rng" => "Xoshiro", "noise_offset" => noff, "seed_walkers" => st,
         "seconds_side" => secs, "seconds_load" => t_load)
@@ -143,7 +149,7 @@ function one_replica(ensfile, walker, params, unit, ns, n_hor, n_conf, stride, n
         obs["mincos_$q"] = MC[q]; obs["negavg_$q"] = NA[q]; obs["negmax_$q"] = NM[q]; obs["Q_$q"] = QT[q]
     end
     save_ensemble(outdir, meta, obs)
-    return sum(secs), t_load, maximum(gauge), maximum(hol)
+    return sum(secs), t_load, maximum(gauge[:, 1]), maximum(hol[:, 1])
 end
 
 function main(args)
@@ -153,6 +159,7 @@ function main(args)
     params = parse.(Float64, split(a["params"], ",")); unit = parse(Float64, a["unit"])
     ns = parse.(Int, split(a["steps-per-unit"], ","))
     n_hor = parse(Int, a["n-hor"]); n_conf = parse(Int, a["n-conf"]); stride = parse(Int, a["conf-stride"]); noff = parse(Int, a["noise-offset"])
+    nrep = parse(Int, a["walkers-per-conf"]); nrep >= 1 || error("--walkers-per-conf must be at least 1")
     noff >= 0 || error("--noise-offset must be 0, 1, 2, ...")
     outdir = joinpath(a["outdir"], a["tag"], basename(ensdir), walker * "_omf2")
     files = sort(filter(f -> endswith(f, "_ens.jld2"), readdir(ensdir; join = true)))
@@ -164,10 +171,10 @@ function main(args)
     cmd = "julia -t $(Threads.nthreads()) --project=. src/est/g2a_run.jl " * join(args, " ")
     t0 = time(); tot = zeros(length(files)); tl = zeros(length(files)); gm = zeros(length(files)); hm = zeros(length(files))
     Threads.@threads for k in eachindex(files)
-        tot[k], tl[k], gm[k], hm[k] = one_replica(files[k], walker, params, unit, ns, n_hor, n_conf, stride, noff, outdir, ver, cmd)
+        tot[k], tl[k], gm[k], hm[k] = one_replica(files[k], walker, params, unit, ns, n_hor, n_conf, stride, nrep, noff, outdir, ver, cmd)
     end
-    @printf("%s %s_omf2: %d seeds x %d walkers, params %s, steps per unit %s, code %s, wall %.1f s, walkers %.1f core s, loading %.1f core s, gauge %.1e, holonomy %.1e -> %s\n",
-            basename(ensdir), walker, length(files), n_conf, a["params"], a["steps-per-unit"], ver, time() - t0, sum(tot), sum(tl), maximum(gm), maximum(hm), outdir)
+    @printf("%s %s_omf2: %d seeds x %d configurations x %d walkers, params %s, steps per unit %s, code %s, wall %.1f s, walkers %.1f core s, loading %.1f core s, unforced tangent: gauge %.1e, holonomy %.1e (relative) -> %s\n",
+            basename(ensdir), walker, length(files), n_conf, nrep, a["params"], a["steps-per-unit"], ver, time() - t0, sum(tot), sum(tl), maximum(gm), maximum(hm), outdir)
 end
 
 main(ARGS)

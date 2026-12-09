@@ -167,6 +167,26 @@ Rates per unit of t = T sqrt(β), eps/eps_max = 0.277; `*` = N_eff(6) < 50 (flag
   Statement: γ_2 > 0 is driven by negative curvature, i.e. plaquettes with cos θ_P < 0, where Q changes.
 - Report: `report/g2_report.tex` (5 pages).
 
+## What is in the patch, and commit hashes
+
+On the lead's request the patch `c-g2.patch` leaves out the figures and the big data files (they are in the workspace branch
+`c/g2`, filtered out of every commit of the patch):
+
+- figures: `g2a_pilot_L8_b2.png`, `g2c_volume_{smd,hmc}.png`, `g2c_beta_{smd,hmc}.png`, `g2ab_summary.png`;
+- per-horizon data behind the tables and plots: `g2a_pilot_L8_b2_{rates,cause}.csv`, `g2a_prod_L<L>_b<β>_{rates,cause}.csv` (four
+  points), `g2c_points.csv`, `g2_bias_points.csv`.
+
+Kept: all code, run scripts, markdown tables (every number of the left-out csv files is in `g2a_*.md`, `g2c_table.md`,
+`g2_bias_table.md`), the small csv files (`*_fit.csv`, `g2_tune*.csv`, `g2_ensembles.csv`, `g2_ens_cost.csv`, `g2c_cost.csv`) and
+the LaTeX sources of the reports. The left-out files are rebuilt by the analysis and plot commands below; these need the raw
+data (`results/G2/data/`, not in git), i.e. the run scripts first. The two reports include the figures, so they build only
+after the plots are rebuilt; their PDFs were delivered separately.
+
+The code versions cited in the tables and in the ledger are hashes of the workspace branch. After `git am` the hashes differ;
+the commits are identified by their subjects. Cited: c303174 (checks of Part 1), 8613e63 (pilot runs; ensembles, with c303174),
+0356877 (pilot analysis), 9563e7a (checks 6, 7; settings of Part 3), 80b9919 and f0f40d6 (cost, bias check, G2c runs), 245abd5
+(G2a, G2b runs); base d561922 (`main`).
+
 ## Commands
 
     python3 results/G2/exact_g2.py > results/G2/u1_exact_g2.md                      # exact values at the G2 points

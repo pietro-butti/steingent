@@ -65,6 +65,22 @@ steps per trajectory, eps/eps_max = 0.202, 0.283, 0.471; OMF2 6, 4, 3: 0.185, 0.
 - `g1b_pilot_table.md`, `g1b_pilot_*.csv`, `g1b_pilot.png`: pilot. `g1b_stat_checks.md`, `g1b_cost.md`: checks and cost.
 - `data/`: side-run histories and the baseline histories (JLD2, not in git).
 
+## What is in git, and commit hashes
+
+On the lead's request the patch for the production stage leaves out the heavy files: `g1b_prod_points.csv`,
+`g1b_prod_extrap.csv`, `g1b_prod_cross.csv`, `g1b_prod_diag.csv`, `g1b_baseline.csv` and `g1b_prod_headline.png`. They are
+rebuilt by the analysis, baseline and plot commands above (the analysis needs the raw data, which is not in git; without
+`g1b_baseline.csv` it skips the merit with the independent-configuration cost).
+
+The code versions cited in the tables and in the ledger are hashes of the workspace branch. After `git am` the hashes
+differ; the commits are identified by their subjects:
+
+| cited as | workspace | on GitHub (`c/g1`) | subject |
+|---|---|---|---|
+| code of the checks and of the pilot | `79937c9` | `3c3e32e` | C: g1b_stat_checks.jl: asymptotic power of the energy violation at smaller step sizes |
+| code of the production and baseline runs | `25ad1d4` | first commit of the production patch | C: G1b production and baseline run scripts, baseline analysis, the lead's decisions in the ledger |
+| base of `c/g1b` | `bb900b3` | `bb900b3` | Adding ledger entry for G1b |
+
 ## Status (2026-12-09)
 
 Checks, pilot, production and the extra checks are done. Production with code 25ad1d4, pilot with 79937c9.

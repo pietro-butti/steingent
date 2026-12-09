@@ -1,0 +1,104 @@
+\section*{4\quad G2a: growth rates of the unforced tangent}
+$N=80000$ walkers per setting (two per stored configuration) at the four points of fixed physical size, horizons
+$t=1,\dots,20$. As fixed by the lead, $\gamma_2$ is the slope of $\ln\mathbb E|\zeta|^2$ over $t\in[3,6]$ and $2\Lambda$ the slope of
+$\mathbb E\ln|\zeta|^2$ over $t\in[12,20]$. \textbf{$\gamma_2$ is the rate in that window, not the asymptotic rate.} A value whose
+$N_{\rm eff}=(\sum|\zeta|^2)^2/\sum|\zeta|^4$ at the end of the window is below 50 is flagged with $^\ast$, not dropped.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{lrr|lr|l|ll|l|l}
+\toprule
+ & & & \multicolumn{2}{c|}{$\gamma_2$, $[3,6]$} & $\gamma_2$ at 0.370 & $2\Lambda$ & median rate & $\gamma_2$ with $H^+$ & $\gamma_2$, $[12,20]$ \\
+walker & $\beta$ & $L$ & value & $N_{\rm eff}(6)$ & $[3,6]$ & $[12,20]$ & $[12,20]$ & $[3,6]$ & (added) \\
+\midrule
+\tabinput{tab_g2a.tex}
+\bottomrule
+\end{tabular}
+\caption{G2a at $\varepsilon/\varepsilon_{\max}=0.277$ (third numeric column: 0.370). Rates per unit of $t=T\sqb$; $\Gamma$-method errors, median by
+jackknife over the seeds. $^\ast$: $N_{\rm eff}<50$ at the end of the window. Last column: added after seeing the data.}
+\label{tab:g2a}
+\end{table}
+
+\textbf{$\beta=2$ and 4: the second moment grows.} $\gamma_2=1.04$ to $1.61$ at $\beta=2$ and $0.92$ to $1.29$ at $\beta=4$
+(Table~\ref{tab:g2a}, Fig.~\ref{fig:beta}). At $\beta=4$ three of the four values are flagged ($N_{\rm eff}(6)=20$, 24, 49); the
+window $[3,5]$, added for these as agreed, gives $1.308(66)$, $1.210(54)$, $0.767(44)$ with $N_{\rm eff}(5)=54$, 76, 118.
+The typical tangent behaves differently: $2\Lambda$ is positive only at $\beta=2$ for weak friction ($+0.46$, $+0.16$) and
+negative everywhere else.
+
+\textbf{$\beta=8$ and 16: the windowed rates are negative.} $\gamma_2=-0.28$ to $-0.93$, and at $\beta=16$ it equals the $H^+$ value
+to all digits: no negative curvature is met. Two caveats belong to these numbers.
+(i) The decay is not a single exponential. The local rate drifts over the whole horizon (HMC-like at $\beta=16$: $-0.52$ at
+$t=2$, $-0.25$ at $t=6$, $-0.17$ at $t=20$), because the stable modes decay at different rates and the slow ones survive. So the
+two pre-registered windows, chosen at $L=8$, $\beta=2$, measure different things here, and $\gamma_2[3,6]$ lies \emph{below}
+$2\Lambda[12,20]$ in 6 of 16 cases, all at $\beta\ge8$. This is not a violation of $2\Lambda\le\gamma_2$: in the same window
+$[12,20]$ the inequality holds wherever the sample mean is reliable (last column), and
+$\ln\mathbb E|\zeta|^2\ge\mathbb E\ln|\zeta|^2$ holds at every horizon.
+(ii) At $\beta=8$ rare walkers start to matter. For SMD with $\gamma/\sqb=0.5$, $N_{\rm eff}$ falls from 13468 at $t=6$ to 2 at
+$t\ge8$: one or two walkers that passed negative curvature carry $\mathbb E|\zeta|^2$ from then on. Whether the asymptotic
+$\gamma_2$ at $\beta=8$ is positive cannot be read from these data.
+
+\textbf{Step size.} Where the errors are small enough ($\beta\ge8$), $\gamma_2(0.370)-\gamma_2(0.277)$ is between $+0.0002$ and
+$+0.010$, at most $3.6\,\%$ of the rate (HMC-like, $\beta=16$); $2\Lambda$ shifts by up to $5\,\%$. These are resolved step-size
+effects of the integrator on the decay rates. At $\beta\le4$ the differences are within $2.2\sigma$ (errors 0.02--0.12). One
+difference is $3\sigma$: $0.63(21)$ at $(8,24)$ with SMD $\gamma/\sqb=1$, where the value at 0.370 is flagged; it is a
+rare-event difference between two samples, not a step-size effect.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\textwidth]{g2ab_summary.png}
+\caption{G2a at fixed physical size: $\gamma_2$ in $t\in[3,6]$, $2\Lambda$ in $t\in[12,20]$, and $\gamma_2$ of the diagnostic $H^+$ tangent.
+Open markers: flagged ($N_{\rm eff}(6)<50$).}
+\label{fig:beta}
+\end{figure}
+
+\section*{5\quad G2b: what drives $\gamma_2>0$}
+\textbf{Intervention (diagnostic).} With $D=\beta\max(\cos\theta_P,0)$ on the same paths, $\gamma_2$ is negative at every point and
+for every walker. In all 8 cases with $\gamma_2>0$ ($\beta=2,4$) the growth disappears; at $\beta\ge8$ the two tangents agree
+within $0.05$.
+
+\textbf{Largest tangents against all walkers} (Table~\ref{tab:g2b}). At $\beta=4$ the 1\,\% of walkers with the largest
+$|\zeta|$ at $t=6$ have gone deeper into negative curvature (path minimum of $\cos\theta_P$ $-0.997$ against $-0.80$), carry 1.4
+times as many plaquettes with $\cos\theta_P<0$, and changed $Q$ in 54\,\% of the cases against 20\,\%. At $\beta=8$, with the
+SMD walker, 79\,\% of them met a negative plaquette against 54\,\% of all, with about 3 times the count. At $\beta=2$ every walker
+meets negative curvature all the time (11 of 144 plaquettes), so only the count separates them (1.08 times). At $\beta=16$
+nothing separates them: one or two walkers in a thousand meet a negative plaquette within $t=20$.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr|ll|cc|ll|cc}
+\toprule
+ & & & \multicolumn{2}{c|}{path minimum of $\cos\theta_P$} & \multicolumn{2}{c|}{met $\cos\theta_P<0$} & \multicolumn{2}{c|}{plaquettes with $\cos\theta_P<0$} & \multicolumn{2}{c}{$Q(t)\ne Q(0)$} \\
+walker & $\beta$ & $L$ & all & top 1\,\% & all & top 1\,\% & all & top 1\,\% & all & top 1\,\% \\
+\midrule
+\tabinput{tab_g2b.tex}
+\bottomrule
+\end{tabular}
+\caption{G2b at $t=6$, $\varepsilon/\varepsilon_{\max}=0.277$: the 1\,\% of walkers (800) with the largest $|\zeta_\theta|$ against all 80000.
+Path minimum: mean over walkers of the minimum over the path and the plaquettes. Count: path average, mean over walkers.}
+\label{tab:g2b}
+\end{table}
+
+\textbf{Statement.} $\gamma_2>0$ is driven by negative curvature of the action, i.e.\ by plaquettes with $\cos\theta_P<0$, which
+are also where the topological charge changes. Their density falls steeply with $\beta$: $7.6\,\%$, $0.77\,\%$,
+$0.010\,\%$ and $2\times10^{-6}\,\%$ of the plaquettes at $\beta=2,4,8,16$. The growth of the second moment within $t\le6$ goes
+with it.
+
+\section*{6\quad Where the gate stands, and open points}
+The three items of the pass criterion are delivered: $\gamma_2$ and $\Lambda$ with replica errors at the four $\beta$ (as windowed
+rates, with flags); a statement on what drives $\gamma_2>0$; the volume plot of the variance ratio. Pass or fail is the lead's call.
+
+For the question behind the gate the answer from G2c is negative in this form: with the global $\beta$-source the unbiased
+tangent estimator (walker average) does not gain with the volume, and the one that does (dropped) keeps a bias that the volume
+does not reduce. G2a adds that the instability itself fades at large $\beta$ on these
+lattices and horizons, so the obstacle there is the residual term, not the growth of the tangent.
+
+\textbf{Open points.}
+(a) The reference table of the lead was not available; all comparisons use my own table.
+(b) The rates at $\beta\ge8$ are transient rates: neither window is asymptotic there, and the asymptotic $\gamma_2$ at $\beta=8$
+is undetermined. The windows were fixed on the pilot at $L=8$, $\beta=2$.
+(c) The merit depends on the cost unit (measured time here; 20--25\,\% lower in counted force evaluations) and on $N_w$, which
+was not optimised.
+(d) ``Dropped'' was not tried with a longer horizon or a bias correction; both were outside the pre-registered plan.
+(e) The last column of Table~\ref{tab:g2a} and the window $[3,5]$ were added after seeing production data and are labelled so.

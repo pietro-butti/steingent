@@ -3,8 +3,8 @@
 Agent C (also doing B's job of generating the G2 ensembles, with B's generator unchanged), opened 2026-12-09.
 Specification: `ledger/MASTER.md` (gate G2). Branch `c/g2`, based on `main` (d561922).
 
-**Status (2026-12-09): Parts 0, 1, 2 done and accepted; Part 3 (1) bias check and (2) G2c done. STOP: the lead confirms
-before (3) G2a and G2b. G3 is not opened.**
+**Status (2026-12-09): Parts 0, 1, 2 done and accepted; Part 3 done: (1) bias check, (2) G2c, (3) G2a and G2b. Pass or fail of
+G2 is the lead's call. G3 is not opened.**
 
 ## Part 0: ensembles (B's job)
 
@@ -120,7 +120,7 @@ Fixed by me before the G2a/G2b runs (lead's go for (3) on 2026-12-09; `run_g2a.s
   same paths; "negative curvature drives γ_2" if γ_2(H+) ≤ 0 < γ_2.
 - Summary across β: `g2ab_summary.md` and a plot of γ_2 and 2Λ against β per walker.
 
-### Results of (1) bias check and (2) G2c (2026-12-09); G2a and G2b wait for the lead's go
+### Results of (1) bias check and (2) G2c (2026-12-09)
 
 - Reference table: `reference/u1_exact_g2.md` is not on GitHub (origin/main is still d561922), so everything is compared with
   `u1_exact_g2.md` here; the analysis switches to the reference file once it exists.
@@ -143,6 +143,30 @@ Fixed by me before the G2a/G2b runs (lead's go for (3) on 2026-12-09; `run_g2a.s
   falling with V. Dropped: variance ratio and merit grow like V, but the bias is independent of V and is beyond 2 sigma at every
   point and horizon measured except (2,12) at t = 6 with the SMD walker. Wilson loops and the HMC-like walker show the same picture (tables).
 
+### Results of (3) G2a and G2b (2026-12-09)
+
+Tables: `g2ab_summary.md` (across β), `g2a_prod_L<L>_b<β>.md` (per point, all horizons); plot `g2ab_summary.png`.
+Rates per unit of t = T sqrt(β), eps/eps_max = 0.277; `*` = N_eff(6) < 50 (flagged). γ_2 is the rate in [3, 6], not the asymptotic one.
+
+| walker | γ_2 [3,6] at β = 2, 4, 8, 16 | 2Λ [12,20] at β = 2, 4, 8, 16 | γ_2 with H+ [3,6] |
+|---|---|---|---|
+| SMD γ/sqrt(β) = 0.5 | 1.612(34), 1.287(76)*, -0.4410(27), -0.446870(64) | 0.4630(13), -0.29512(81), -0.486793(39), -0.489404(23) | -0.259, -0.418, -0.447, -0.447 |
+| SMD γ/sqrt(β) = 1 | 1.413(21), 1.237(68)*, -0.9179(73), -0.930784(66) | 0.1550(14), -0.34454(60), -0.18496(11), -0.144413(94) | -0.655, -0.873, -0.932, -0.931 |
+| SMD γ/sqrt(β) = 2 | 1.040(11), 1.034(38), -0.588(39), -0.62995(17) | -0.0653(12), -0.16874(37), -0.133805(91), -0.129406(73) | -0.639, -0.648, -0.631, -0.630 |
+| HMC-like τ sqrt(β) = 1 | 1.111(17), 0.920(47)*, -0.3283(12), -0.283449(46) | -0.0628(13), -0.28828(39), -0.217115(36), -0.174559(24) | -0.655, -0.446, -0.329, -0.283 |
+
+- Flagged values at β = 4: N_eff(6) = 20, 24, 49; window [3, 5] (added, as fixed by the lead): 1.308(66), 1.210(54), 0.767(44).
+- In the window the second moment grows at β = 2, 4 and decays at β = 8, 16. At β ≥ 8 the decay is not a single exponential
+  (local rates drift over the whole horizon), so the two windows measure different things there and γ_2 [3,6] < 2Λ [12,20] in 6
+  of 16 cases; ln E|ζ|² ≥ E ln|ζ|² holds at every horizon, and γ_2 ≥ 2Λ in the same window wherever the sample mean is reliable.
+  At β = 8 rare walkers begin to dominate E|ζ|² beyond the window (SMD 0.5: N_eff = 2 from t = 8): the asymptotic γ_2 there is open.
+- Step size: unresolved at β ≤ 4 (within 2.2 sigma); at β ≥ 8 γ_2 shifts by at most 3.6 % and 2Λ by up to 5 % between 0.277 and 0.370.
+- G2b: with H+ γ_2 is negative in all 16 cases; the top 1 % in |ζ| at t = 6 have met more negative curvature (β = 4: minimum of
+  cos θ_P -0.997 against -0.80, 1.4 times the plaquettes with cos θ_P < 0, Q changed for 54 % against 20 %; β = 8, SMD: 79 %
+  against 54 % met cos θ_P < 0). The density of such plaquettes is 7.6, 0.77, 0.0098, 2e-6 % at β = 2, 4, 8, 16.
+  Statement: γ_2 > 0 is driven by negative curvature, i.e. plaquettes with cos θ_P < 0, where Q changes.
+- Report: `report/g2_report.tex` (5 pages).
+
 ## Commands
 
     python3 results/G2/exact_g2.py > results/G2/u1_exact_g2.md                      # exact values at the G2 points
@@ -161,15 +185,20 @@ Fixed by me before the G2a/G2b runs (lead's go for (3) on 2026-12-09; `run_g2a.s
     sh results/G2/run_g2c.sh 4                                                       # Part 3 (2): G2c (24 min on 4 cores)
     julia --project=. src/est/g2c_analysis.jl results/G2/data/g2c results/G2/data/ens results/G2 g2c      # g2c_table.md
     python3 src/est/g2c_plot.py results/G2 volume; python3 src/est/g2c_plot.py results/G2 beta
-    sh results/G2/run_g2a.sh 4                                                       # Part 3 (3): G2a, G2b. NOT run yet
+    sh results/G2/run_g2a.sh 4                                                       # Part 3 (3): G2a, G2b (62 min on 4 cores)
+    julia --project=. src/est/g2a_analysis.jl results/G2/data/g2a/L12_b2.0 results/G2 prod_L12_b2 "3,6;3,5;12,20"   # and the other three points
+    python3 results/G2/g2ab_summary.py                                               # g2ab_summary.md, g2ab_summary.png
+    python3 results/G2/report/make_tables.py; (cd results/G2/report && tectonic g2_report.tex)   # report
 
 ## Files
 
 - `u1_exact_g2.md`, `exact_g2.py`: exact torus values at the G2 points.
 - `g2_tune.md`, `g2_tune2.md` (+ csv), `run_ensembles.sh`, `g2_ensembles.md`, `g2_ensembles.csv`, `g2_ens_cost.csv`: Part 0.
 - `g2_checks.md`: Part 1. `run_pilot.sh`, `g2a_pilot_L8_b2.md`, `g2a_pilot_L8_b2_{rates,fit,cause}.csv`, `g2a_pilot_L8_b2.png`: Part 2.
-- `report/g2_pilot_report.tex`: 3-page report on Parts 0-2 (LaTeX source; build with `tectonic g2_pilot_report.tex` in `report/`,
-  the PDF is not in git).
+- `report/g2_pilot_report.tex`: 3-page report on Parts 0-2; `report/g2_report.tex` (+ `sec_*.tex`, `tab_*.tex`, `make_tables.py`): 5-page
+  report on Part 3 (LaTeX sources; build with `tectonic <file>.tex` in `report/`; the PDFs are not in git).
+- Part 3: `run_bias.sh`, `g2_bias_table.md`; `run_g2c.sh`, `g2c_cost.md`, `g2c_table.md`, `g2c_{volume,beta}_{smd,hmc}.png`; `run_g2a.sh`,
+  `g2a_prod_*.md`, `g2ab_summary.{py,md,png}` (each with its csv).
 - `data/`: ensembles, walker histories, logs (not in git).
 
 Code versions: checks c303174; pilot runs 8613e63; ensembles c303174 and 8613e63 (commits of `src/est` during the generation;

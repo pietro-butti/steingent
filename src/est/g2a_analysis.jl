@@ -196,13 +196,14 @@ sel(tab; kw...) = filter(r -> all(getfield(r, k) == v for (k, v) in kw), tab)
 for window in windows
     println(io, "## Fit window t in [", window[1], ", ", window[2], "]: rates\n")
     println(io, "Least-squares slopes over the horizons in the window. `gap` = γ_2 - 2Λ (must be ≥ 0). `lognormal` = slope of E ln|ζ|² + Var(ln|ζ|²)/2.")
-    println(io, "`N_eff` = (Σ|ζ|²)²/Σ|ζ|⁴ at the last horizon of the window.\n")
+    println(io, "`N_eff` = (Σ|ζ|²)²/Σ|ζ|⁴ at the last horizon of the window; below 50 the sample mean, and so γ_2 and the gap of that row, are flagged (not dropped).")
+    println(io, "γ_2 is the rate in this window, not the asymptotic rate.\n")
     println(io, "| setting | tangent | γ_2 | 2Λ | gap γ_2 - 2Λ | median rate | γ_2 lognormal | N_eff at the end |")
     println(io, "|---|---|---|---|---|---|---|---|")
     for i in infos, tang in ("unforced", "hplus")
         f = only(sel(fits; walker = i.walker, p = i.p, eps_ratio = i.er, tangent = tang, t1 = window[1], t2 = window[2]))
-        @printf(io, "| %s | %s | %s | %s | %s | %s | %s | %.0f |\n", i.name, tang, fmt(f.gamma2, f.d_gamma2), fmt(f.twoLambda, f.d_twoLambda), fmt(f.gap, f.d_gap),
-                fmt(f.median_rate, f.d_median_rate), fmt(f.gamma2_lognormal, f.d_gamma2_lognormal), f.n_eff_end)
+        @printf(io, "| %s | %s | %s | %s | %s | %s | %s | %.0f%s |\n", i.name, tang, fmt(f.gamma2, f.d_gamma2), fmt(f.twoLambda, f.d_twoLambda), fmt(f.gap, f.d_gap),
+                fmt(f.median_rate, f.d_median_rate), fmt(f.gamma2_lognormal, f.d_gamma2_lognormal), f.n_eff_end, f.n_eff_end < 50 ? " FLAG (γ_2: N_eff < 50)" : "")
     end
     ers = sort(unique(i.er for i in infos))
     if length(ers) >= 2

@@ -111,6 +111,15 @@ Fixed by me before the runs (not specified by the lead; defaults of G1b where th
   force evaluations, not 5, because of its overheads. Errors of ratios and merits: scatter of the 8 single-seed values.
 - Plots: variance ratio and merit against V at β = 4, per observable and treatment, one line per horizon.
 
+Fixed by me before the G2a/G2b runs (lead's go for (3) on 2026-12-09; `run_g2a.sh`):
+- The step-size check at 0.370 is run at all four points (each β has one point). Windows printed by the analysis: [3, 6] and
+  [12, 20]; [3, 5] is printed as well but quoted only where N_eff(t = 6) < 50, labelled as added.
+- G2b (i): the 1 % of walkers with the largest |ζ_θ(t)| against all walkers, at t = 6 (end of the γ_2 window) and t = 20:
+  path minimum of min_P cos θ_P, fraction of walkers that meet cos θ_P < 0 on the path, path average of the number of
+  plaquettes with cos θ_P < 0, fraction with Q(t) ≠ Q(0). (ii) H+ (diagnostic): γ_2 in [3, 6] against the unforced γ_2 on the
+  same paths; "negative curvature drives γ_2" if γ_2(H+) ≤ 0 < γ_2.
+- Summary across β: `g2ab_summary.md` and a plot of γ_2 and 2Λ against β per walker.
+
 ### Results of (1) bias check and (2) G2c (2026-12-09); G2a and G2b wait for the lead's go
 
 - Reference table: `reference/u1_exact_g2.md` is not on GitHub (origin/main is still d561922), so everything is compared with

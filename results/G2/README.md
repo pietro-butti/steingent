@@ -132,7 +132,7 @@ Fixed by me before the runs (not specified by the lead; defaults of G1b where th
   Walker average: unbiased (chi2 = 214 for 210 values against exact), variance ratio 2.0-7.8 for t ≤ 4, saturating with V and
   about 1.8 N_w at t = 2 (walker noise dominates); merit above 1 only for the mean plaquette at t ≤ 2 on 8 of 210 cases, and
   falling with V. Dropped: variance ratio and merit grow like V, but the bias is independent of V and is beyond 2 sigma at every
-  point and horizon measured except (2,12) at t = 6. Wilson loops and the HMC-like walker show the same picture (tables).
+  point and horizon measured except (2,12) at t = 6 with the SMD walker. Wilson loops and the HMC-like walker show the same picture (tables).
 
 ## Commands
 

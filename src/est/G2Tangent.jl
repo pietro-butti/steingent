@@ -28,7 +28,7 @@ using Lattice, Random
 using ..SMDTangent: MDIntegrator
 
 export Bt!, G2Walker, g2_start!, g2_refresh!, g2_step!, g2_kernel!, random_range_Bt!, gauge_holonomy_components,
-       wilson_grad_dot, g2_reset_diag!
+       wilson_grad_dot, g2_reset_diag!, g2c_side_run!
 
 """
     Bt!(g, s, lat)
@@ -273,6 +273,54 @@ function wilson_grad_dot(θ::Field{Float64,2,2}, ζ::Field{Float64,2,2}, R::Int,
     end
     V = lat.bsz * lat.rsz
     return W / V, D / V
+end
+
+"""
+    g2c_side_run!(out, i, θ0, wt, ww, integ, eps, c1, n_refresh, beta, rng, rngw, lat, hsteps)
+
+One side run of G2c from the stored configuration `θ0` (not modified). `wt` is a walker with the single tangent `:forced`
+(ζ = 0 at the start: the tangent of G1b, ζ = ∂θ/∂β at fixed momentum draws); `ww` are plain walkers (no tangent) from the
+same θ0 with independent momenta (`rngw`). Refresh with `c1` before every `n_refresh`-th step (SMD: n_refresh = 1,
+c1 = exp(-γ eps); HMC-like: n_refresh = τ/eps, c1 = 0). At the horizons after `hsteps[j]` steps, row `i` is filled:
+
+    out.O[i, j]    O(θ_T) = Σ_P cos θ_P on the tangent walker            out.Z2[i, j]   |ζ_θ(T)|²
+    out.DP[i, j]   ∇P(θ_T)·ζ_θ(T), P = O/V                                (tangent term of the mean plaquette)
+    out.W12[i, j], out.DW12[i, j]   W(1x2)(θ_T) and ∇W(1x2)(θ_T)·ζ_θ(T)   (R×T = 1×2 as in B's run_hmc)
+    out.W22[i, j], out.DW22[i, j]   the same for W(2x2)
+    out.WO[i, j, k]   O(θ'_T) of the k-th plain walker
+
+The order of the random draws is that of `SMDTangent.md_side_run!` (start of the tangent walker, start of the plain walkers,
+then per horizon the tangent walker and the plain walkers one after the other), so that the two agree for the mean plaquette.
+"""
+function g2c_side_run!(out, i::Int, θ0::Field{Float64,2,2}, wt::G2Walker, ww::Vector{G2Walker}, integ::MDIntegrator, eps::Float64,
+                       c1::Float64, n_refresh::Int, beta::Float64, rng::AbstractRNG, rngw::AbstractRNG, lat, hsteps::Vector{Int})
+    wt.modes == [:forced] || throw(ArgumentError("g2c_side_run!: the tangent walker must carry the single tangent :forced"))
+    c2 = sqrt(1 - c1 * c1)
+    V = lat.bsz * lat.rsz
+    g2_start!(wt, θ0, rng, lat)
+    for w in ww
+        g2_start!(w, θ0, rngw, lat)
+    end
+    @inbounds for j in eachindex(hsteps)             # θP, ηP serve as scratch below: the cached forces g, f do not depend on them
+        while wt.nstep < hsteps[j]
+            wt.nstep % n_refresh == 0 && g2_refresh!(wt, c1, c2, rng)
+            g2_step!(wt, integ, eps, beta, lat)
+        end
+        ζ = wt.ζθ[1]
+        P, dP = wilson_grad_dot(wt.θ, ζ, 1, 1, lat, wt.θP, wt.ηP)
+        out.O[i, j] = P * V; out.DP[i, j] = dP
+        out.W12[i, j], out.DW12[i, j] = wilson_grad_dot(wt.θ, ζ, 1, 2, lat, wt.θP, wt.ηP)
+        out.W22[i, j], out.DW22[i, j] = wilson_grad_dot(wt.θ, ζ, 2, 2, lat, wt.θP, wt.ηP)
+        out.Z2[i, j] = sum(abs2, ζ.conf)
+        for (k, w) in enumerate(ww)
+            while w.nstep < hsteps[j]
+                w.nstep % n_refresh == 0 && g2_refresh!(w, c1, c2, rngw)
+                g2_step!(w, integ, eps, beta, lat)
+            end
+            out.WO[i, j, k] = source(w.θ, lat)
+        end
+    end
+    return nothing
 end
 
 end # module

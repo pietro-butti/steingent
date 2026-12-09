@@ -80,6 +80,37 @@ Proposal for the lead (to be fixed before production):
 - Horizon grid t = 1, 2, ..., 20; OMF2 at eps/eps_max = 0.277 (eps sqrt(β) = 1/4), with 0.370 next to it at one point as
   the step-size check.
 
+## Part 3: production. Settings fixed before the runs (2026-12-09)
+
+Fixed by the lead (pre-registered):
+- γ_2: slope of ln E|ζ|² over t in [3, 6], N = 80000 walkers per setting (two per stored configuration); Λ and the median over
+  t in [12, 20]; horizons t = 1..20; OMF2 at eps/eps_max = 0.277, and 0.370 at one point per β as the step-size check.
+  A value with N_eff < 50 at the end of its window is flagged, not dropped; if N_eff(t = 6) < 50 at a point, the window [3, 5] is
+  reported as well, labelled as added. γ_2 is a windowed rate, not the asymptotic one.
+- Order: (1) bias check 3.0 at each new point; (2) G2c; report and stop; (3) G2a and G2b at β in {2, 4, 8, 16} after the lead's go.
+- G2c: t in {1, 2, 3, 4, 6}; SMD at γ/sqrt(β) = 1 and HMC-like at τ sqrt(β) = 1; volume scan at β = 4 (L = 8, 16, 32, 64) and
+  the four points of fixed physical size.
+- Exact values from `reference/u1_exact_g2.md`.
+
+Fixed by me before the runs (not specified by the lead; defaults of G1b where they exist):
+- Bias check 3.0: the two walkers of G2c, eps/eps_max = 0.277 and 0.370, t = 2, walker average with N_w = 4 plain walkers of the
+  mean-plaquette derivative, all stored configurations of all 7 points ((4,8) included, its ensemble is new), noise offset 0.
+  Criterion of the lead: both step sizes within 2 sigma of exact. With 28 values about one is expected beyond 2 sigma by
+  chance; a value beyond 2 sigma gets one independent repeat (noise offset 2), and both and their mean are reported.
+- G2c runs: all stored configurations (40000 per point, 20000 at L = 64), one tangent walker and N_w = 4 plain walkers each,
+  eps/eps_max = 0.277, noise offset 1.
+- Estimators for g in {mean plaquette, W(1x2), W(2x2)}: dropped = <∇g(θ_T)·ζ_T>; walker average = dropped +
+  cov(g(θ_0), mean over the plain walkers of O(θ'_T)) (docs/summary.md §4.4: g at the start, ρ_T from the walkers; for the mean
+  plaquette this is the G1b estimator). Headline N_w = 4; N_w = 1, 2 from the first plain walkers are tabulated next to it.
+- Baseline: standard estimator on every trajectory of the ensemble. Variance ratio = variance per independent sample of the
+  baseline over that of the estimator (error² × N / (2 tau_int)). Merit = variance ratio × c_ind/(c_ind + c_side), with c_ind =
+  2 tau_int(standard) trajectories (Part 0) and c_side the measured time of the side run to that horizon (`g2c_cost.jl`; dropped:
+  tangent walker only). "As run" merit next to it: total cost of trajectories and side runs as actually spaced (every 2nd
+  trajectory), no independence assumption. Third column (added after the cost script was tested on one point, before any
+  production run): merit in counted force evaluations, c_ind = 2 tau_int × 5 as in Part 0; in time a trajectory costs about 13
+  force evaluations, not 5, because of its overheads. Errors of ratios and merits: scatter of the 8 single-seed values.
+- Plots: variance ratio and merit against V at β = 4, per observable and treatment, one line per horizon.
+
 ## Commands
 
     python3 results/G2/exact_g2.py > results/G2/u1_exact_g2.md                      # exact values at the G2 points

@@ -8,7 +8,7 @@
 #   plaquette, W(1x2), W(2x2), chi_t = <Q²>/V against the exact torus values of results/G2/u1_exact_g2.md;
 #   standard (covariance) estimators on every trajectory: d<P>/dβ = V(<P²> - <P>²), dW/dβ = V(<W P> - <W><P>), against exact;
 #   <Q>, <exp(-ΔH)> (must be 0 and 1), acceptance, instanton acceptance;
-#   thermalisation: mean of the first 10 % of the trajectories minus the mean of the rest;
+#   thermalisation: mean of the first 10 % of the trajectories minus the mean of the rest (control: the same for the last 10 %);
 #   force evaluations per trajectory (counted by the generator; the instanton update, two action sums, is not included) and per
 #   independent configuration, 2 tau_int × that, for every quantity;
 #   stored configurations: every 200th file is read back and its plaquette and Q compared with the history at that trajectory.
@@ -70,12 +70,11 @@ function analyse_point(dir, exact)
     # thermalisation: first 10 % against the rest, per replica, combined
     therm = NamedTuple[]
     n1 = n ÷ 10
-    for key in ("plaq", "W22")
-        d = [mean(o[key][1:n1]) - mean(o[key][n1+1:end]) for (_, o) in reps]
-        push!(therm, (name = key, diff = mean(d), err = std(d) / sqrt(R)))
+    for (key, f, sc) in (("plaq", identity, 1.0), ("W22", identity, 1.0), ("Q2", x -> round(x)^2, 1.0 / V))
+        d = [mean(f.(o[key == "Q2" ? "Q" : key][1:n1])) - mean(f.(o[key == "Q2" ? "Q" : key][n1+1:end])) for (_, o) in reps] .* sc
+        c = [mean(f.(o[key == "Q2" ? "Q" : key][end-n1+1:end])) - mean(f.(o[key == "Q2" ? "Q" : key][1:end-n1])) for (_, o) in reps] .* sc   # control: last 10 %
+        push!(therm, (name = key, diff = mean(d), err = std(d) / sqrt(R), ctrl = mean(c), ctrl_err = std(c) / sqrt(R)))
     end
-    d = [mean(round.(o["Q"][1:n1]) .^ 2) - mean(round.(o["Q"][n1+1:end]) .^ 2) for (_, o) in reps]
-    push!(therm, (name = "Q2", diff = mean(d) / V, err = std(d) / sqrt(R) / V))
     # stored configurations read back
     lat = Grid{2}((L, L), (m["B1"], m["B2"])); dev_p = 0.0; dev_q = 0.0; nread = 0; nconf = 0
     for (mm, o) in reps
@@ -159,12 +158,13 @@ pulls2 = [x.pull for r in results for x in r.rows if !isnan(x.exact) && occursin
         sum(abs2, pulls), length(pulls), maximum(abs, pulls), sum(abs2, pulls2), length(pulls2), maximum(abs, pulls2))
 println(io, "(Values of one point are correlated: same trajectories.)\n")
 println(io, "## Thermalisation\n")
-println(io, "Mean over the first 10 % of the measured trajectories minus the mean over the rest (error: scatter of the 8 seeds).\n")
-println(io, "| beta | L | plaquette | W(2x2) | Q²/V |")
-println(io, "|---|---|---|---|---|")
+println(io, "Mean over the first 10 % of the measured trajectories minus the mean over the rest (error: scatter of the 8 seeds); as a control the same")
+println(io, "for the last 10 %. In brackets: difference over its error.\n")
+println(io, "| beta | L | plaquette: first 10 % | last 10 % | W(2x2): first 10 % | last 10 % | Q²/V: first 10 % | last 10 % |")
+println(io, "|---|---|---|---|---|---|---|---|")
 for r in results
     t = r.therm
-    @printf(io, "| %g | %d | %s | %s | %s |\n", r.info.beta, r.info.L, fmt(t[1].diff, t[1].err), fmt(t[2].diff, t[2].err), fmt(t[3].diff, t[3].err))
+    @printf(io, "| %g | %d | %s |\n", r.info.beta, r.info.L, join((@sprintf("%s [%+.1f] | %s [%+.1f]", fmt(x.diff, x.err), x.diff / x.err, fmt(x.ctrl, x.ctrl_err), x.ctrl / x.ctrl_err) for x in t), " | "))
 end
 println(io, "\n## Cost of an independent configuration\n")
 println(io, "2 tau_int trajectories × force evaluations per trajectory, for the standard estimators (baseline of G2c) and the observables themselves.\n")

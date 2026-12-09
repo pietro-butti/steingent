@@ -3,8 +3,8 @@
 Agent C (also doing B's job of generating the G2 ensembles, with B's generator unchanged), opened 2026-12-09.
 Specification: `ledger/MASTER.md` (gate G2). Branch `c/g2`, based on `main` (d561922).
 
-**Status (2026-12-09): Parts 0, 1 and 2 (ensembles, checks, pilot) done. STOP: the lead fixes the fit window, the horizon
-grid and N before production (Part 3). G3 is not opened.**
+**Status (2026-12-09): Parts 0, 1, 2 done and accepted; Part 3 (1) bias check and (2) G2c done. STOP: the lead confirms
+before (3) G2a and G2b. G3 is not opened.**
 
 ## Part 0: ensembles (B's job)
 
@@ -111,6 +111,29 @@ Fixed by me before the runs (not specified by the lead; defaults of G1b where th
   force evaluations, not 5, because of its overheads. Errors of ratios and merits: scatter of the 8 single-seed values.
 - Plots: variance ratio and merit against V at β = 4, per observable and treatment, one line per horizon.
 
+### Results of (1) bias check and (2) G2c (2026-12-09); G2a and G2b wait for the lead's go
+
+- Reference table: `reference/u1_exact_g2.md` is not on GitHub (origin/main is still d561922), so everything is compared with
+  `u1_exact_g2.md` here; the analysis switches to the reference file once it exists.
+- Bias check (`g2_bias_table.md`): walker average of d<P>/dβ at t = 2, both walkers, both step sizes, all 7 points: all 28 values
+  within 2 sigma of exact (chi2 = 25.8, largest pull +1.98). By step size: mean pull +0.08 at eps/eps_max = 0.277 and +1.02 at 0.370
+  (13 of 14 positive, +0.35 % on average): a small positive step-size bias at 0.370 that no single value resolves.
+- Cost (`g2c_cost.md`): a side run to t = 2 with 4 plain walkers costs 11.5-15.2 trajectories; a tangent step 1.5 plain steps; in
+  time a trajectory costs 9-13 force calls, not the 5 counted.
+- G2c (`g2c_table.md`, `g2c_volume_{smd,hmc}.png`, `g2c_beta_{smd,hmc}.png`), mean plaquette, SMD, β = 4, L = 8, 16, 32, 64:
+
+| estimator, horizon | variance ratio | merit | bias (value - exact)/exact |
+|---|---|---|---|
+| walker average, t = 1 | 4.31(17), 4.904(97), 5.120(98), 5.15(12) | 1.393(78), 1.126(33), 0.935(15), 0.875(35) | none (pulls within 2 sigma) |
+| walker average, t = 2 | 5.26(21), 5.911(84), 6.41(13), 6.71(16) | 1.067(64), 0.810(24), 0.682(17), 0.663(33) | none |
+| dropped, t = 2 | 22.1(12), 77.6(18), 312.5(55), 1263(37) | 10.11(67), 27.1(11), 88.7(24), 341(16) | -15.2 % at every L |
+| dropped, t = 6 | 0.50(56), 2.92(26), 12.69(98), 48.4(28) | 0.12(12), 0.482(35), 1.62(15), 5.84(40) | -3.3(1.1), -2.01(41), -1.68(20), -1.62(15) % |
+
+  Walker average: unbiased (chi2 = 214 for 210 values against exact), variance ratio 2.0-7.8 for t ≤ 4, saturating with V and
+  about 1.8 N_w at t = 2 (walker noise dominates); merit above 1 only for the mean plaquette at t ≤ 2 on 8 of 210 cases, and
+  falling with V. Dropped: variance ratio and merit grow like V, but the bias is independent of V and is beyond 2 sigma at every
+  point and horizon measured except (2,12) at t = 6. Wilson loops and the HMC-like walker show the same picture (tables).
+
 ## Commands
 
     python3 results/G2/exact_g2.py > results/G2/u1_exact_g2.md                      # exact values at the G2 points
@@ -123,6 +146,13 @@ Fixed by me before the runs (not specified by the lead; defaults of G1b where th
     sh results/G2/run_pilot.sh 2                                                     # Part 2: pilot walkers (1.5 min)
     julia --project=. src/est/g2a_analysis.jl results/G2/data/pilot/L8_b2.0 results/G2 pilot_L8_b2 "3,5;3,6;3,7;8,20;12,20"
     python3 src/est/g2a_plot.py results/G2 pilot_L8_b2 "L = 8, β = 2 (pilot)" 3,6 12,20
+    sh results/G2/run_bias.sh 4                                                      # Part 3 (1): bias check (16 min on 4 cores)
+    julia --project=. src/est/g2c_analysis.jl results/G2/data/bias results/G2/data/ens results/G2 bias    # g2_bias_table.md
+    julia --project=. src/est/g2c_cost.jl results/G2/data/ens results/G2             # g2c_cost.md (idle machine, 3 min)
+    sh results/G2/run_g2c.sh 4                                                       # Part 3 (2): G2c (24 min on 4 cores)
+    julia --project=. src/est/g2c_analysis.jl results/G2/data/g2c results/G2/data/ens results/G2 g2c      # g2c_table.md
+    python3 src/est/g2c_plot.py results/G2 volume; python3 src/est/g2c_plot.py results/G2 beta
+    sh results/G2/run_g2a.sh 4                                                       # Part 3 (3): G2a, G2b. NOT run yet
 
 ## Files
 

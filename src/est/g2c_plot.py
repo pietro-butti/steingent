@@ -61,7 +61,7 @@ for walker, wlabel in (("smd", "SMD walker, γ/√β = 1"), ("hmc", "HMC-like wa
                 for x, y, b in zip(X, Y, biased):
                     ax.plot([x], [y], marker="o", markersize=5.5, markerfacecolor=SURFACE if b else col, markeredgecolor=col if b else SURFACE,
                             markeredgewidth=1.2 if b else 1, zorder=4)
-                if j == 2:
+                if j == 2 and est == "dropped" and scan == "volume":          # the walker-average lines lie too close for direct labels: the legend names them
                     ax.text(X[-1] * 1.18, Y[-1], f"t = {t}", color=TEXT, fontsize=8, va="center", clip_on=False)
             if i == 0:
                 ax.set_title(olabel, color=TEXT, fontsize=10)

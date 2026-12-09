@@ -1,0 +1,180 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../}}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\newcommand{\sqb}{\sqrt{\beta}}
+
+\title{\vspace{-1.2cm}steingent, gate G2: ensembles, checks and pilot for the instability map\\[0.2em]
+\large Report of Agent C on Parts 0--2 (before production)}
+\author{}
+\date{9 December 2026 \quad$\cdot$\quad branch \texttt{c/g2}, code \texttt{72dbdb5} \quad$\cdot$\quad details in \texttt{results/G2/README.md}}
+
+\begin{document}
+\maketitle
+\vspace{-1.4cm}
+
+\section*{Summary}
+The seven G2 ensembles are generated and agree with the exact torus values. The walker with the unforced tangent passes
+its checks. In the pilot at $L=8$, $\beta=2$ the second moment of the tangent grows for all four walkers,
+$\gamma_2/\sqb=1.07$ to $1.58$, while the typical tangent grows only for weak friction and decays otherwise
+($2\Lambda/\sqb=-0.16$ to $+0.38$). The growth of $\mathbb E|\zeta|^2$ is carried by rare walkers: its sample mean
+is reliable only up to $T\sqb\approx 5$--$6$ with 20000 walkers. Removing the negative curvature by hand makes
+$\gamma_2$ negative. The fit window, the horizon grid and the number of walkers are now for the lead to fix.
+Production (Part 3) has not started.
+
+\section*{1\quad Setup}
+\textbf{Theory.} 2D U(1) with the Wilson action $S=\beta\sum_P(1-\cos\theta_P)$ on an $L\times L$ torus,
+$\theta_P=(B\theta)_P$ with $B$ the incidence matrix of links and plaquettes. The Hessian is
+$H=B^{\top}\mathrm{diag}(\beta\cos\theta_P)\,B$; it has negative directions wherever $\cos\theta_P<0$.
+
+\textbf{Unforced tangent.} A walker follows molecular dynamics without accept/reject from a stored configuration,
+with fresh Gaussian momenta. Alongside it we integrate, stage by stage with the same integrator,
+\[
+\ddot\zeta+\gamma\,\dot\zeta+H(\theta_t)\,\zeta=0 ,\qquad \zeta_\theta(0)=\frac{B^{\top}w}{|B^{\top}w|},\quad \zeta_\pi(0)=0,
+\]
+with $w$ Gaussian per plaquette. This is the tangent of G1b with the source $\nabla O$ set to zero. The start vector
+lies in $\mathrm{range}(B^{\top})$, the space orthogonal to gauge and holonomy directions, and has unit norm.
+Two kinds of walker: SMD (momentum refresh $\pi\to c_1\pi+c_2\upsilon$, $c_1=e^{-\gamma\varepsilon}$, before every step;
+$\zeta_\pi\to c_1\zeta_\pi$) with $\gamma/\sqb\in\{0.5,1,2\}$, and HMC-like (full refresh, $\zeta_\pi\to0$, every
+$\tau\sqb=1$). Integrator OMF2 at $\varepsilon\sqb=1/4$ and $1/3$, i.e.\ $\varepsilon/\varepsilon_{\max}=0.277$ and $0.370$
+with $\varepsilon_{\max}=\sqrt{6.51/(8\beta)}$. Times are quoted as $t=T\sqb$ and rates per unit of $t$.
+
+\textbf{Quantities.} From $N$ walkers at horizons $t=1,\dots,20$:
+$\gamma_2$, the slope of $\ln\mathbb E|\zeta_\theta|^2$; $2\Lambda$, the slope of $\mathbb E\ln|\zeta_\theta|^2$;
+the slope of the logarithm of the median; the Hill tail index $\alpha$ of $|\zeta_\theta|^2$ from the largest 1\,\%;
+and $N_{\rm eff}=(\sum x)^2/\sum x^2$ with $x=|\zeta_\theta|^2$, the number of walkers that effectively carry the
+sample mean. Jensen's inequality requires $2\Lambda\le\gamma_2$. Errors are from the $\Gamma$-method (ADerrors) with the
+8 seeds as replicas; the median uses a jackknife over the seeds. On the same path a second tangent is carried with
+$D=\beta\max(\cos\theta_P,0)$ in place of $\beta\cos\theta_P$ (``$H^+$''): a diagnostic intervention, not an estimator.
+
+\textbf{Ensembles (Part 0).} Generated with B's driver \texttt{src/mc/u1\_hmc.jl}, unchanged: HMC with accept/reject, OMF2,
+one instanton update per trajectory, cold start, 2000 thermalisation trajectories, 8 seeds per point. Every trajectory
+is measured and a configuration is stored every 2 trajectories. A scan of the trajectory length showed that
+$\tau\sqb\approx1$ is the cheapest per independent configuration (the autocorrelation time in trajectories grows
+with $\tau$, up to 44 at $\tau\sqb=4$). We use two steps per trajectory with the step size set for an acceptance of
+about 0.9 (Table~\ref{tab:ens}). The point $(4,8)$ was generated as well, because no stored configurations of it exist.
+The pilot uses the G1 ensemble at $L=8$, $\beta=2$, generated again from its recorded command and seeds
+(mean plaquette $0.69775$, as in the G1 table).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{rrcccllcc}
+\toprule
+$\beta$ & $L$ & $\varepsilon$ & $\tau\sqb$ & trajectories & acceptance & plaquette [pull] & $\tau_{\rm int}$: plaq., std. & cost \\
+\midrule
+2  & 12 & 0.386 & 1.09 & $8\times10000$ & 0.9132(10)  & 0.69754(21) [$-1.15$]  & 1.50, 0.87 & 8.7 \\
+4  & 16 & 0.283 & 1.13 & $8\times10000$ & 0.9060(11)  & 0.86347(10) [$-0.49$]  & 2.79, 1.04 & 10.4 \\
+8  & 24 & 0.197 & 1.11 & $8\times10000$ & 0.9137(10)  & 0.935179(46) [$-1.24$] & 5.69, 1.13 & 11.3 \\
+16 & 32 & 0.138 & 1.10 & $8\times10000$ & 0.92263(98) & 0.968212(20) [$-0.81$] & 7.73, 1.24 & 12.4 \\
+\midrule
+4  & 8  & 0.320 & 1.28 & $8\times10000$ & 0.9045(11)  & 0.86324(28) [$-1.03$]  & 5.13, 1.65 & 16.5 \\
+4  & 32 & 0.251 & 1.00 & $8\times10000$ & 0.8995(11)  & 0.863495(39) [$-0.70$] & 1.66, 0.81 & 8.1 \\
+4  & 64 & 0.210 & 0.84 & $8\times5000$  & 0.9039(15)  & 0.863537(27) [$+0.55$] & 1.55, 0.78 & 7.8 \\
+\bottomrule
+\end{tabular}
+\caption{The G2 ensembles. Pull: (value $-$ exact)/error. $\tau_{\rm int}$ in trajectories for the mean plaquette and
+for the standard (covariance) estimator of $d\langle P\rangle/d\beta$ on every trajectory. Cost: force evaluations per
+independent configuration, $2\tau_{\rm int}\times 5$ per trajectory, for the standard estimator (the baseline of G2c).}
+\label{tab:ens}
+\end{table}
+
+Over the seven points, plaquette, $W(1\times2)$, $W(2\times2)$ and $\chi_t$ agree with the exact torus values with
+$\chi^2=22.7$ for 28 values (largest pull 1.62), and the standard estimators of the three $\beta$-derivatives with
+$\chi^2=10.1$ for 21. The exact table \texttt{reference/u1\_exact\_g2.md} named in the specification is not in the
+repository; the values were computed with the functions of \texttt{reference/exact\_u1.py}
+(\texttt{results/G2/u1\_exact\_g2.md}). Generation took 14.6 minutes on two cores and 6.2\,GB.
+
+\textbf{Checks (Part 1).} 177 of 177 deterministic checks pass.
+(i) The transpose $B^{\top}$ and the fused force kernel, written on top of B's \texttt{plaquette\_angles!}, reproduce B's
+gradient and Hessian-vector product to $10^{-14}$.
+(ii) The walker reproduces the G1b walker: field bit for bit, forced tangent to $10^{-12}$.
+(iii) The unforced tangent equals the derivative of the flow with respect to the start configuration (finite
+difference, deviation $\propto\delta^2$ down to $10^{-9}$).
+(iv) On a single harmonic mode with constant curvature $h\in[-16,16]$ (field frozen at a smooth configuration with
+constant $\cos\theta_P$) the measured rate equals $\mathrm{Re}\,(-\gamma/2+\sqrt{\gamma^2/4-h})$ to $8.5\times10^{-6}$
+at the worst (criterion $10^{-3}$), at small step size. At the production step sizes the rate of a growing mode is
+off by at most 1.8\,\% ($0.277$) and 3.3\,\% ($0.370$).
+(v) $\zeta$ stays in $\mathrm{range}(B^{\top})$ up to $t=20$: gauge and holonomy components are below $3.7\times10^{-13}$
+relative to $|\zeta|$ over the 160000 pilot walkers.
+
+\section*{2\quad Findings of the pilot ($L=8$, $\beta=2$, $N=20000$ walkers per setting)}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lccccc}
+\toprule
+walker & $\gamma_2$, $t\in[3,6]$ & $\gamma_2$, $t\in[3,5]$ & $2\Lambda$, $t\in[12,20]$ & median rate, $[12,20]$ & $H^+$: $\gamma_2$, $[3,6]$ \\
+\midrule
+SMD $\gamma/\sqb=0.5$ & 1.581(72) & 1.541(53) & $\phantom{-}0.3766(27)$ & $\phantom{-}0.3763(38)$ & $-0.26426(78)$ \\
+SMD $\gamma/\sqb=1$   & 1.393(53) & 1.426(47) & $\phantom{-}0.0449(31)$ & $\phantom{-}0.0431(52)$ & $-0.6796(11)$ \\
+SMD $\gamma/\sqb=2$   & 1.066(32) & 1.097(32) & $-0.1607(26)$ & $-0.1681(33)$ & $-0.6786(22)$ \\
+HMC-like $\tau\sqb=1$ & 1.107(40) & 1.088(40) & $-0.1558(26)$ & $-0.1578(28)$ & $-0.67054(89)$ \\
+\bottomrule
+\end{tabular}
+\caption{Rates per unit of $t=T\sqb$ at $\varepsilon/\varepsilon_{\max}=0.277$: least-squares slopes over the horizons
+in the window.}
+\label{tab:rates}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{g2a_pilot_L8_b2.png}
+\caption{Local rates (difference between consecutive horizons) of $\ln\mathbb E|\zeta|^2$ and of $\mathbb E\ln|\zeta|^2$,
+the effective number of walkers $N_{\rm eff}$, and the Hill tail index of $|\zeta|^2$, against the horizon. Lines:
+$\varepsilon/\varepsilon_{\max}=0.277$; open markers: $0.370$. Shaded: the proposed fit windows.}
+\label{fig:pilot}
+\end{figure}
+
+\textbf{1. The second moment grows for every walker; the typical tangent does not.}
+$\gamma_2$ is positive and between 1.07 and 1.58 for all four walkers (Table~\ref{tab:rates}). It falls with
+increasing friction. $2\Lambda$ is much smaller: positive only for weak friction, and negative for
+$\gamma/\sqb=2$ and for the HMC-like walker, where the median of $|\zeta|^2$ decays. The inequality
+$2\Lambda\le\gamma_2$ holds everywhere, with a gap of 1.2 to 1.3.
+
+\textbf{2. The sample mean of $|\zeta|^2$ is reliable only at short horizons.}
+$N_{\rm eff}$ falls by a factor 3 to 4 per unit of $t$: about 5000 at $t=2$, 85--204 at $t=5$, 21--105 at $t=6$,
+6--30 at $t=7$, and 1--20 beyond $t=8$ (Fig.~\ref{fig:pilot}, lower left). The Hill index falls below 2 at $t=3$--4 and
+below 1 at $t=5$--6; the ratio mean/median is 7--11 at $t=3$ and 67--151 at $t=5$. Beyond $t\approx7$ the slope of
+the logarithm of the sample mean is noise, and its $\Gamma$-method error is not an error: in $t\in[12,20]$ the two step
+sizes differ by up to 17 standard deviations. This is why $\gamma_2$ is taken from an early window and $\Lambda$,
+which has no such problem, from a late one.
+
+\textbf{3. The distribution of $\ln|\zeta|^2$ is not Gaussian.} Its variance grows by about 1 per unit of $t$. If it
+were Gaussian, $\gamma_2$ would equal $2\Lambda+\mathrm{Var}/2$, which gives 0.47--0.94 in $t\in[3,6]$ against
+1.07--1.58 from the sample mean. The second moment sits in a tail heavier than Gaussian.
+
+\textbf{4. Negative curvature drives the growth (diagnostic).} With $D=\beta\max(\cos\theta_P,0)$ on the same paths,
+$\gamma_2$ is negative for all four walkers ($-0.26$ to $-0.68$). At $\beta=2$ every walker meets plaquettes with
+$\cos\theta_P<0$ (4.8 of 64 on average), so the minimum of $\cos\theta_P$ does not discriminate here; the count does:
+the 1\,\% of walkers with the largest $|\zeta|$ at $t=5$ have 5.65(8) such plaquettes on average against 4.840(8) for
+all (SMD, $\gamma/\sqb=0.5$). The fraction with a change of $Q$ is the same (0.73 against 0.70).
+
+\textbf{5. No step-size dependence within errors.} $\gamma_2(0.370)-\gamma_2(0.277)$ in $t\in[3,6]$ is
+$0.094(98)$, $-0.009(73)$, $0.013(47)$, $0.17(13)$ in the order of Table~\ref{tab:rates}; in $[3,5]$ one of the four
+differences is at $+2.07\sigma$. For $2\Lambda$ in $[12,20]$ the difference is $0.002(4)$.
+
+\section*{3\quad Proposal and open points}
+\textbf{Proposed settings for production} (to be fixed by the lead before any production run):
+$\gamma_2$ from $t\in[3,6]$ with $N=80000$ walkers per setting (two per stored configuration), so that
+$N_{\rm eff}$ at $t=6$ is of order 100--400; with $N=20000$ the window should end at $t=5$. $\Lambda$ and the median
+from $t\in[12,20]$. Horizons $t=1,\dots,20$; OMF2 at $\varepsilon/\varepsilon_{\max}=0.277$, with $0.370$ at one point as the
+step-size check. A value with $N_{\rm eff}<50$ at the end of its window is flagged, not dropped.
+
+\textbf{Open points.}
+(a) Whether $\gamma_2$ from $t\le6$ is the asymptotic rate is not shown: $\mathbb E\ln|\zeta|^2$ still drifts until
+$t\approx10$--12, and the window cannot be moved later without many more walkers (a factor 3--4 per unit of $t$).
+(b) The pilot is one point, on the G1 configurations; the window may not transfer to larger $\beta$, where
+negative-curvature plaquettes are rarer and the tail may be heavier.
+(c) The acceptance of 0.90--0.92 was reached by interpolating the step size, not by a converged search; at $(4,8)$ the
+resulting $\tau\sqb=1.28$ gives $\tau_{\rm int}=5.1$ trajectories for the plaquette.
+(d) Not yet done: the bias check at each new point, G2a at $\beta\in\{2,4,8,16\}$, G2b and G2c. The forced tangent and
+the Wilson-loop gradients are in the code, without run script or check so far.
+
+\end{document}

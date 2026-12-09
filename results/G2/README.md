@@ -98,6 +98,8 @@ Proposal for the lead (to be fixed before production):
 - `u1_exact_g2.md`, `exact_g2.py`: exact torus values at the G2 points.
 - `g2_tune.md`, `g2_tune2.md` (+ csv), `run_ensembles.sh`, `g2_ensembles.md`, `g2_ensembles.csv`, `g2_ens_cost.csv`: Part 0.
 - `g2_checks.md`: Part 1. `run_pilot.sh`, `g2a_pilot_L8_b2.md`, `g2a_pilot_L8_b2_{rates,fit,cause}.csv`, `g2a_pilot_L8_b2.png`: Part 2.
+- `report/g2_pilot_report.tex`: 3-page report on Parts 0-2 (LaTeX source; build with `tectonic g2_pilot_report.tex` in `report/`,
+  the PDF is not in git).
 - `data/`: ensembles, walker histories, logs (not in git).
 
 Code versions: checks c303174; pilot runs 8613e63; ensembles c303174 and 8613e63 (commits of `src/est` during the generation;

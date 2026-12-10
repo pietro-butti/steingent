@@ -1,0 +1,94 @@
+\documentclass[9pt,a4paper]{extarticle}
+\usepackage[a4paper,margin=15mm,top=13mm,bottom=13mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,graphicx,caption,float}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{3.5pt}
+\emergencystretch=3em
+\pagestyle{empty}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\head}[1]{\par\smallskip{\normalsize\bfseries #1}\par}
+\begin{document}
+
+{\Large\bfseries Production ensembles for G1: HMC generation of 2D U(1) configurations}\\[2pt]
+{\small steingent, Agent C \;$\cdot$\; 8 December 2026 \;$\cdot$\; generator: B's \code{src/mc/u1\_main.jl} at code \code{4860c31}
+\;$\cdot$\; Julia 1.11.9, 4 cores}
+
+\head{Set-up}
+B's G0 production set-up, unchanged: HMC with accept/reject, OMF2 integrator, trajectory length 1 ($n_{\rm md}=6$, step $1/6$),
+one global instanton update after every trajectory, cold start, 10000 thermalisation trajectories.
+One configuration is stored every 10 trajectories, one file per configuration.
+Per $(L,\beta)$: 8 independent seeds $\times$ 12500 configurations;
+400\,000 configurations in total.
+The tangent side runs of G1 start from these files; nothing in the generation depends on them.
+
+\head{Cost, acceptance and autocorrelation}
+\begin{center}\small\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}cc c cc ccc c ccc c@{}}
+\toprule
+ & & & & & \multicolumn{4}{c}{cost} & \multicolumn{3}{c}{$\tau_{\rm int}$ [stored configurations]} & \\
+\cmidrule(lr){6-9}\cmidrule(lr){10-12}
+$L$ & $\beta$ & seeds$\times$conf. & acceptance & $\langle e^{-\Delta H}\rangle$ & $\nabla S$/conf. & ms/conf. & core s & GB &
+$\langle P\rangle$ & $\partial_\beta\langle P\rangle$ & $\chi_t$ & $Q$ changes \\
+\midrule
+4 & 1 & 8$\times$12500 & 0.9980 & 1.0000036(29) & 130 & 0.106 & 639 & 1.19 & 0.4932(78) & 0.4926(80) & 0.5165(87) & 0.65 \\
+4 & 2 & 8$\times$12500 & 0.9970 & 0.9999986(46) & 130 & 0.101 & 636 & 1.19 & 0.547(10) & 0.5031(83) & 0.4911(78) & 0.45 \\
+8 & 1 & 8$\times$12500 & 0.9958 & 0.9999992(54) & 130 & 0.395 & 682 & 1.27 & 0.4942(79) & 0.4912(78) & 0.5040(82) & 0.83 \\
+8 & 2 & 8$\times$12500 & 0.9937 & 0.9999932(86) & 130 & 0.379 & 691 & 1.27 & 0.5265(93) & 0.4911(80) & 0.4853(77) & 0.74 \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small \emph{Cost.} ``$\nabla S$/conf.''\ is the number of gradient evaluations per stored configuration (13 per trajectory, counted by B's code).
+``ms/conf.''\ is the time of the ten updates alone on one core, measured separately without file output
+(\code{src/est/g1h\_cost.jl}); it adds up to 98\,s for all ensembles.
+``core s'' is the time B's program reported, 2648\,s in total: it is dominated by writing one file per configuration.
+\emph{Checks.} $\langle e^{-\Delta H}\rangle$ must be 1 for an exact algorithm. ``$Q$ changes'' is the fraction of consecutive stored
+configurations with a different topological charge. $\tau_{\rm int}=0.5$ means no autocorrelation between stored configurations.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.97\linewidth]{ens_history.pdf}
+\caption{Monte Carlo history: plaquette and topological charge of the first 400 stored configurations (4000 trajectories after
+thermalisation) of the first seed of each ensemble. The line is the exact torus plaquette.}
+\end{figure}
+
+\head{Observables against the exact torus values}
+\begin{center}\small
+\begin{tabular}{@{}cc l lllll@{}}
+\toprule
+$L$ & $\beta$ & & $\langle P\rangle$ & $\partial_\beta\langle P\rangle$ & $W(A{=}2)$ & $W(A{=}4)$ & $\chi_t$ \\
+\midrule
+4 & 1 & HMC & 0.44617(47) & 0.3548(16) & 0.19935(61) & 0.03944(61) & 0.04065(18) \\
+ & & exact & 0.446394 & 0.354391 & 0.199276 & 0.039769 & 0.040631 \\
+ & & pull & $-0.49$ & $+0.25$ & $+0.13$ & $-0.53$ & $+0.08$ \\
+\addlinespace[2pt]
+4 & 2 & HMC & 0.69910(34) & 0.16771(80) & 0.49087(56) & 0.24840(79) & 0.018142(95) \\
+ & & exact & 0.699252 & 0.168172 & 0.490868 & 0.248923 & 0.018165 \\
+ & & pull & $-0.44$ & $-0.58$ & $-0.01$ & $-0.66$ & $-0.23$ \\
+\addlinespace[2pt]
+8 & 1 & HMC & 0.44632(23) & 0.3551(16) & 0.19923(31) & 0.03952(30) & 0.04082(18) \\
+ & & exact & 0.446390 & 0.354346 & 0.199264 & 0.039706 & 0.040636 \\
+ & & pull & $-0.29$ & $+0.47$ & $-0.11$ & $-0.63$ & $+1.02$ \\
+\addlinespace[2pt]
+8 & 2 & HMC & 0.69775(16) & 0.16385(74) & 0.48700(27) & 0.23728(35) & 0.019365(86) \\
+ & & exact & 0.697775 & 0.164223 & 0.486889 & 0.237061 & 0.019364 \\
+ & & pull & $-0.15$ & $-0.51$ & $+0.40$ & $+0.61$ & $+0.02$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small $\langle P\rangle$: mean plaquette. $\partial_\beta\langle P\rangle=V(\langle P^2\rangle-\langle P\rangle^2)$: the standard
+(covariance) estimator of the G1 quantity. $W(A)$: Wilson loops of area 2 and 4, measured on the stored files.
+$\chi_t=\langle Q^2\rangle/V$. Exact values from \code{reference/u1\_exact.md} (same $L$). Pull $=$ (value $-$ exact)/error; bold marks $|\text{pull}|>2$.
+All 20 values: $\chi^2=4.2$, largest $|\text{pull}|=1.02$ (the values of one ensemble are correlated).}
+
+\head{Error analysis}
+{\small Errors are from the $\Gamma$-method (ADerrors) on the per-configuration series, with every seed a separate ensemble ID and the
+automatic window. As an independent check, the error from the scatter of the 8 seed means, divided by the $\Gamma$-method error, has a
+mean square of 1.06 over the 20 values above (expected 1).
+Plaquette and charge recomputed from every stored file agree with the values the generator recorded.
+Full tables and commands: \code{results/G1/hmc/ens\_table.md}, \code{results/G1/hmc/run\_ensembles.sh}, \code{results/G1/hmc/g1h\_cost.md}.}
+
+\end{document}

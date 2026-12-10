@@ -1,0 +1,147 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=17mm,top=16mm,bottom=18mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,graphicx,enumitem,caption,xcolor,float}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{nosep,leftmargin=1.4em,itemsep=2pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\emergencystretch=3em
+\renewcommand{\arraystretch}{1.08}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\usepackage{titlesec}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\begin{document}
+
+{\LARGE\bfseries G1 on HMC ensembles: tangent estimator of $\dd\langle P\rangle/\dd\beta$}\\[3pt]
+{\small steingent, Agent C \;$\cdot$\; 8 December 2026 \;$\cdot$\; branch \code{c/g1}, final commit \code{f611299} \;$\cdot$\; ensembles: B's generator at \code{4860c31}; side runs at \code{3c7b4f4} \;$\cdot$\; Julia 1.11.9, 4 cores}
+
+\medskip
+\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\textbf{Result.} The ensembles were generated first with B's HMC, and the tangent estimators were run afterwards as side runs on the stored configurations. With the residual term kept, 7 of the 8 headline values agree with the exact torus value within $2\sigma$ after extrapolating the side-run step size to zero. The eighth, the lagged product at $L=4$, $\beta=1$, is $2.3\sigma$ low. A repeat with independent noise is low again ($-1.8\sigma$), while a run at half the smallest step size agrees with exact; all sets together, with four step sizes, give $-1.6\sigma$. Errors fall like $N^{-1/2}$, and ``dropped'' is biased low with a bias that shrinks with $T$. At a fixed ensemble the walker average has up to 4 times less variance than the standard estimator, but the side runs cost 26 to 70 times the generation of a configuration, so on these lattices they do not pay off. Whether G1 passes is the lead's decision.}}
+
+\section{What was done}
+\begin{itemize}
+\item \textbf{Ensembles.} B's G0 production set-up, unchanged: HMC with accept/reject and one instanton update per trajectory; 8 seeds $\times$ 12\,500 configurations per $(L,\beta)$, one every 10 trajectories. They reproduce the exact plaquette, $\partial_\beta\langle P\rangle$, Wilson loops and $\chi_t$ ($\chi^2=4.2$ for 20 values) and are uncorrelated ($\tau_{\rm int}=0.5$); see the separate one-page ensemble report.
+\item \textbf{Side runs.} From every stored configuration $Z_0$ and for each step size $\eps\beta=0.0025,\,0.005,\,0.01$: one tangent walker with $\zeta_0=0$ and $N_w=4$ plain walkers, Euler--Maruyama Langevin without accept/reject, horizons $\beta T=0.25,\dots,2$. The same configurations serve all step sizes, with independent noise.
+\item \textbf{Estimators.} Standard: $V(\langle P^2\rangle-\langle P\rangle^2)$ on the ensemble, with no step size. Dropped: $\langle\nabla g(Z_T)\cdot\zeta_T\rangle$. Lagged product: dropped $+\,\mathrm{cov}(O(Z_0),g(Z_T))$ with $Z_T$ of the tangent walker. Walker average: dropped $+\,\mathrm{cov}(g(Z_0),\overline{O}_T)$ with $\overline{O}_T$ the mean of $O$ over the plain walkers.
+\item \textbf{Step size and errors.} The value at $\eps=0$ is a generalised least-squares linear fit of the three step sizes with their covariance; the parabola through the three points is a check. Errors are from the $\Gamma$-method (ADerrors) on per-configuration series, one ensemble ID per seed. The headline horizon $\beta T=1$ is the one fixed for the first run.
+\end{itemize}
+
+\section{$\dd\langle\text{plaquette}\rangle/\dd\beta$ at $\eps\to0$, headline horizon $\beta T=1$}
+\begin{center}\small
+\begin{tabular}{@{}cc l lr lr lr lr@{}}
+\toprule
+ & & & \multicolumn{2}{c}{standard (ensemble)} & \multicolumn{2}{c}{dropped} & \multicolumn{2}{c}{lagged product} & \multicolumn{2}{c}{walker average}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+$L$ & $\beta$ & exact & value & pull & value & pull & value & pull & value & pull\\
+\midrule
+4 & 1 & 0.354391 & 0.3548(16) & $+0.25$ & 0.3457(14) & \textbf{$-6.28$} & 0.3498(20) & \textbf{$-2.33$} & 0.3522(16) & $-1.41$ \\
+4 & 2 & 0.168172 & 0.16771(80) & $-0.58$ & 0.14938(41) & \textbf{$-45.61$} & 0.16836(78) & $+0.24$ & 0.16886(54) & $+1.27$ \\
+8 & 1 & 0.354346 & 0.3551(16) & $+0.47$ & 0.34724(70) & \textbf{$-10.12$} & 0.3541(15) & $-0.16$ & 0.35401(98) & $-0.35$ \\
+8 & 2 & 0.164223 & 0.16385(74) & $-0.51$ & 0.14925(20) & \textbf{$-74.17$} & 0.16430(67) & $+0.12$ & 0.16347(39) & $-1.93$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small Pull $=$ (value $-$ exact)/error; bold marks $|\text{pull}|>2$. Lagged product: $\chi^2=5.5$ for 4 points. Walker average: $\chi^2=7.5$ for 4 points. Over all 8 horizons: $\chi^2=22.8$ (lagged) and $23.5$ (walker) for 32 correlated values, one value above $2\sigma$ each. ``Dropped'' is shown for comparison; its bias is expected.}
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}cc lll lll@{}}
+\toprule
+ & & \multicolumn{3}{c}{lagged product at one step size (smallest first)} & \multicolumn{3}{c}{walker average at one step size (smallest first)}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+$L$ & $\beta$ & $\eps\beta=0.0025$ & $0.005$ & $0.01$ & $\eps\beta=0.0025$ & $0.005$ & $0.01$\\
+\midrule
+4 & 1 & 0.3497(16) [$-2.96$] & 0.3497(16) [$-2.88$] & 0.3494(16) [$-3.13$] & 0.3513(13) [$-2.40$] & 0.3514(13) [$-2.36$] & 0.3496(13) [$-3.73$] \\
+4 & 2 & 0.16866(63) [$+0.77$] & 0.16692(63) [$-2.00$] & 0.16756(65) [$-0.94$] & 0.16882(44) [$+1.47$] & 0.16747(44) [$-1.57$] & 0.16745(44) [$-1.63$] \\
+8 & 1 & 0.3522(13) [$-1.69$] & 0.3513(13) [$-2.41$] & 0.3475(13) [$-5.42$] & 0.35223(80) [$-2.64$] & 0.35163(81) [$-3.35$] & 0.34808(79) [$-7.90$] \\
+8 & 2 & 0.16369(55) [$-0.97$] & 0.16374(55) [$-0.88$] & 0.16251(55) [$-3.12$] & 0.16372(32) [$-1.57$] & 0.16337(32) [$-2.69$] & 0.16386(32) [$-1.13$] \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small Values at one step size, $\beta T=1$, with their pull in brackets. Almost every single step size is biased low, by up to $8\sigma$: starting from exact configurations does not remove the step-size error of the side run.}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\linewidth]{g1h_estimators.pdf}
+\caption{Top: bias of the tangent term alone (blue) and the residual term measured directly (crosses); they agree and shrink with the horizon. Points whose value is negative or below $2\times10^{-4}$ are not drawn. Bottom: deviation from exact of the three treatments at $\eps\to0$; the grey band is the standard estimator on the ensemble $\pm1\sigma$. ``Dropped'' lies below the plotted range at short horizons.}
+\end{figure}
+
+Bias of the ``dropped'' treatment, (dropped $-$ exact)/exact in per cent, at $\eps\to0$:
+\begin{center}\small
+\begin{tabular}{@{}cc rrrrrr@{}}
+\toprule
+$L$ & $\beta$ & $\beta T=0.25$ & $\beta T=0.5$ & $\beta T=0.75$ & $\beta T=1$ & $\beta T=1.5$ & $\beta T=2$\\
+\midrule
+4 & 1 & $-$33.052(97) & $-$12.58(18) & $-$5.14(28) & $-$2.46(39) & $-$0.40(78) & $+$1.2(15) \\
+4 & 2 & $-$44.999(79) & $-$25.84(13) & $-$16.07(18) & $-$11.17(24) & $-$6.49(47) & $-$3.60(91) \\
+8 & 1 & $-$33.229(49) & $-$12.560(90) & $-$5.02(14) & $-$2.00(20) & $-$0.30(40) & $+$1.40(73) \\
+8 & 2 & $-$43.623(40) & $-$23.987(65) & $-$14.480(91) & $-$9.12(12) & $-$3.88(23) & $-$2.00(46) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Cost: generation against side runs}
+One stored configuration costs 130 gradient evaluations (10 trajectories), 0.10\,ms at $L=4$ and 0.38--0.39\,ms at $L=8$ on one core. A tangent side run to $\beta T=2$ costs 15, 8 and 4 times that at the three step sizes; the four walkers of the walker average add 21--23, 11--12 and 6 times. In the table, ``var.\ ratio'' is (error of the standard estimator / error of the tangent estimator)$^2$ on the same configurations, ``side/gen.''\ is the time of the side runs per configuration over the generation time, and ``merit'' is var.\ ratio $\times$ generation/(generation $+$ side runs): above 1 the side runs beat generating more configurations.
+\begin{center}\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}cc l c ccc cccc@{}}
+\toprule
+ & & & generation & \multicolumn{3}{c}{$\eps\to0$ (three step sizes)} & \multicolumn{4}{c}{largest step size only}\\
+\cmidrule(lr){5-7}\cmidrule(l){8-11}
+$L$ & $\beta$ & estimator & [ms/conf.] & var.\ ratio & side/gen. & merit & var.\ ratio & side/gen. & merit & pull\\
+\midrule
+4 & 1 & lagged product & 0.106 & 0.65 & 28 & 0.022 & 0.97 & 4.4 & 0.181 & $-3.13$ \\
+4 & 1 & walker average & 0.106 & 1.03 & 70 & 0.015 & 1.54 & 10.8 & 0.130 & $-3.73$ \\
+4 & 2 & lagged product & 0.101 & 1.05 & 27 & 0.037 & 1.52 & 4.2 & 0.294 & $-0.94$ \\
+4 & 2 & walker average & 0.101 & 2.19 & 66 & 0.033 & 3.24 & 10.1 & 0.293 & $-1.63$ \\
+8 & 1 & lagged product & 0.395 & 1.02 & 27 & 0.036 & 1.55 & 4.2 & 0.296 & $-5.42$ \\
+8 & 1 & walker average & 0.395 & 2.51 & 66 & 0.037 & 3.88 & 10.4 & 0.340 & $-7.90$ \\
+8 & 2 & lagged product & 0.379 & 1.21 & 26 & 0.044 & 1.81 & 4.1 & 0.355 & $-3.12$ \\
+8 & 2 & walker average & 0.379 & 3.61 & 65 & 0.055 & 5.32 & 10.1 & 0.480 & $-1.13$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small Headline horizon $\beta T=1$. The largest step size alone is biased; its pull is in the last column. At the best horizon ($\beta T=0.25$ to $0.75$) the variance ratio at $\eps\to0$ is 3.0 to 4.1 for the walker average and 1.2 to 1.3 for the lagged product. A stored configuration here is cheap and already uncorrelated, which is the least favourable case for side runs; the variance ratio is the number that carries over to costlier ensembles.}
+
+\section{Diagnostic at $L=4$, $\beta=1$, $\beta T=1$}
+Made after the first analysis, so not part of the headline. Side runs were repeated on the same 100\,000 configurations with independent noise: once at the same three step sizes, once at $\eps=0.00125$ and $0.0025$. The sets are statistically independent (correlation through the shared configurations below 0.01), so the table gives their inverse-variance mean per step size.
+\begin{center}\small
+\begin{tabular}{@{}cc lrr lrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{lagged product} & \multicolumn{3}{c}{walker average}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+$\eps$ & sets & mean & mean $-$ exact & in $\sigma$ & mean & mean $-$ exact & in $\sigma$\\
+\midrule
+0.00125 & 1 & 0.3555(16) & $+0.0012$ & $+0.7$ & 0.3550(13) & $+0.0007$ & $+0.5$ \\
+0.0025 & 3 & 0.35099(93) & $-0.0034$ & $-3.7$ & 0.35218(74) & $-0.0022$ & $-3.0$ \\
+0.005 & 2 & 0.3497(11) & $-0.0047$ & $-4.1$ & 0.35098(91) & $-0.0034$ & $-3.7$ \\
+0.01 & 2 & 0.3494(11) & $-0.0050$ & $-4.4$ & 0.35020(90) & $-0.0042$ & $-4.7$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\small The repeat alone gives $0.3508(20)$ for the lagged product ($-1.8\sigma$) and $0.3515(16)$ for the walker average ($-1.9\sigma$) at $\eps\to0$. The deviation is present at $\eps\ge0.0025$ and absent at $\eps=0.00125$. A line through exact at $\eps=0$ fits the four means with $\chi^2=8.4$ (lagged) and $4.5$ (walker) for 3 degrees of freedom. A linear fit of all sets over the four step sizes gives $0.3528(10)$ ($-1.6\sigma$) and $0.3536(8)$ ($-1.0\sigma$) at $\eps=0$.}
+
+\section{Error scaling and the tail of the tangent}
+Errors from the first $N/64$, $N/16$, $N/4$ and $N$ configurations give a slope of $\log(\text{error})$ against $\log N$ of $-0.493\pm0.016$ over 52 combinations of point, estimator and step size, including the values at $\eps\to0$ (range $-0.532$ to $-0.458$). The mean squared ratio of the seed scatter to the $\Gamma$-method error is 0.90 (standard), 1.08 (dropped), 0.97 (lagged), 1.05 (walker).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{g1h_diagnostics.pdf}
+\caption{(a) Step-size dependence at $\beta T=1$; open symbols are the values at $\eps=0$, the triangle is the standard estimator on the ensemble. (b) Error against the number of configurations, values at $\eps\to0$. (c) Variance of one configuration's contribution against the horizon. (d) Fraction of side runs with $|\nabla g\cdot\zeta_T|$ above $x$.}
+\end{figure}
+
+\section{Findings and open points}
+\begin{itemize}
+\item \textbf{The step-size error stays.} Exact start configurations do not make the side run exact. The extrapolation, or an accept/reject step in the side run (open question in \code{MASTER.md}), is still needed, and it is the weakest link of the method.
+\item \textbf{Unsure 1: $L=4$, $\beta=1$.} The headline lagged value fails the $2\sigma$ criterion. The diagnostic hints at a step-size dependence that is not linear between $\eps=0.0025$ and $0.01$, but a fluctuation is not excluded ($\chi^2=8.4$ for 3 degrees of freedom, $p\approx4\,\%$). With the fourth, smaller step size the value is within $2\sigma$.
+\item \textbf{Unsure 2: the other points.} Their linear fits are acceptable (mean $\chi^2$ 1.01 for lagged, 0.67 for walker), but with three step sizes the same effect could hide below the errors. Smaller step sizes at all four points would settle it.
+\item \textbf{Unsure 3: how far the cost result carries.} It holds for the mean plaquette, a global observable, on lattices where a new uncorrelated configuration costs 130 gradient evaluations. Horizons, $N_w$ and the number of side runs per configuration were not optimised.
+\item \textbf{Not done:} HMC and friction-HMC tangents, accept/reject in the side run, other observables, $\beta=4$ and $8$ (G2).
+\end{itemize}
+Commands, seeds and full tables: \code{results/G1/hmc/README.md}, \code{g1h\_table.md}, \code{diagnostic\_L4\_b1.md}; one line per result in \code{ledger/C.md}.
+
+\end{document}

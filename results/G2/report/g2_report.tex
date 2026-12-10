@@ -1,0 +1,134 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../}}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\newcommand{\sqb}{\sqrt{\beta}}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother   % expandable input for table rows
+
+\title{\vspace{-1.2cm}steingent, gate G2: instability map, its cause, and volume dependence\\[0.2em]
+\large Report of Agent C on the production (Part 3)}
+\author{}
+\date{9 December 2026 \quad$\cdot$\quad branch \texttt{c/g2} \quad$\cdot$\quad tables and commands in \texttt{results/G2/README.md}}
+
+\begin{document}
+\maketitle
+\vspace{-1.4cm}
+
+\input{sec_summary.tex}
+
+\section*{1\quad Setup}
+\textbf{Theory and ensembles.} 2D U(1), Wilson action $S=\beta\sum_P(1-\cos\theta_P)$ on an $L\times L$ torus; Hessian
+$H=B^{\top}\mathrm{diag}(\beta\cos\theta_P)B$. Seven ensembles from B's HMC (accept/reject, one instanton update per
+trajectory, acceptance 0.90--0.92): fixed physical size $(\beta,L)=(2,12),(4,16),(8,24),(16,32)$ and the volume scan
+$L=8,16,32,64$ at $\beta=4$; 8 seeds $\times$ 10000 trajectories each (5000 at $L=64$), every trajectory measured, a
+configuration stored every second trajectory. They agree with the exact torus values ($\chi^2=22.7$ for 28 values).
+
+\textbf{Walkers and tangents.} From every stored configuration a walker follows molecular dynamics without accept/reject
+(OMF2, $\varepsilon\sqb=1/4$, i.e.\ $\varepsilon/\varepsilon_{\max}=0.277$; $1/3$, i.e.\ $0.370$, as the step-size check), either
+SMD with friction $\gamma$ or HMC-like with a full momentum refresh every $\tau\sqb=1$. Times are $t=T\sqb$, rates are per
+unit of $t$. Three tangents are used, all integrated stage by stage with the walker:
+the \emph{forced} tangent $\ddot\zeta+\gamma\dot\zeta+H\zeta=\nabla O$, $\zeta(0)=0$, with $O=\sum_P\cos\theta_P$ (this is
+$\partial\theta/\partial\beta$ at fixed momentum draws and enters the estimators);
+the \emph{unforced} tangent, the same with $\nabla O=0$ and a random unit start vector in $\mathrm{range}(B^{\top})$ (for the
+growth rates); and the diagnostic $H^+$ tangent, the unforced one with $\beta\max(\cos\theta_P,0)$ in place of $\beta\cos\theta_P$.
+
+\textbf{Estimators of $d\langle g\rangle/d\beta$} for $g$ = mean plaquette, $W(1\times2)$, $W(2\times2)$:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item standard: $\langle gO\rangle-\langle g\rangle\langle O\rangle$ on every trajectory of the ensemble (the baseline);
+\item dropped: $\langle\nabla g(\theta_T)\cdot\zeta_T\rangle$, biased by a residual term that decays with $T$;
+\item walker average: dropped $+\ \mathrm{cov}\big(g(\theta_0),\,\overline{O(\theta'_T)}\big)$, the bar being the mean over $N_w=4$ plain
+walkers started at the same $\theta_0$; unbiased up to step-size errors.
+\end{itemize}
+\emph{Variance ratio}: variance per independent sample of the standard estimator over that of the estimator
+(error$^2\times N/2\tau_{\rm int}$, $\Gamma$-method). \emph{Merit}: variance ratio $\times\,c_{\rm ind}/(c_{\rm ind}+c_{\rm side})$,
+with $c_{\rm ind}=2\tau_{\rm int}$ trajectories the cost of an independent configuration and $c_{\rm side}$ the measured time of
+the side run. A merit above 1 means the tangent estimator beats the standard one at equal cost. Errors of ratios and merits
+are the scatter of the 8 single-seed values.
+
+\textbf{Pre-registration.} The fit windows, the horizon grid and $N$ were fixed by the lead after the pilot; my own choices
+($N_w$, the estimator for Wilson loops, the definitions of ratio and merit, the horizons of the G2b comparison) were written
+into \texttt{results/G2/README.md} and committed before the corresponding runs.
+\textbf{Exact values.} The lead's table \texttt{reference/u1\_exact\_g2.md} is not on GitHub
+(\texttt{origin/main} is unchanged), so all comparisons use \texttt{results/G2/u1\_exact\_g2.md}, computed with the functions of
+\texttt{reference/exact\_u1.py}; it reproduces the existing reference table at $L=8$.
+
+\section*{2\quad Bias check (3.0)}
+Walker average of $d\langle P\rangle/d\beta$ at $t=2$ on all stored configurations (40000 per point, 20000 at $L=64$), for the two
+walkers of G2c and both step sizes (Table~\ref{tab:bias}). All 28 values are within 2 standard deviations of exact
+($\chi^2=25.8$, largest pull $+1.98$): the lead's criterion is met at every point. By step size the picture differs: at
+$\varepsilon/\varepsilon_{\max}=0.277$ the mean pull is $+0.08$; at $0.370$ it is $+1.02$, with 13 of 14 values positive and a mean
+deviation of $+0.35\,\%$ (single errors $0.34\,\%$). The larger step has a small positive bias that no single value resolves.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{rrl|lcc|lcc}
+\toprule
+ & & & \multicolumn{3}{c|}{SMD $\gamma/\sqb=1$} & \multicolumn{3}{c}{HMC-like $\tau\sqb=1$} \\
+$\beta$ & $L$ & exact & value at 0.277 & pull & pull at 0.370 & value at 0.277 & pull & pull at 0.370 \\
+\midrule
+\tabinput{tab_bias.tex}
+\bottomrule
+\end{tabular}
+\caption{Bias check: walker average ($N_w=4$) of $d\langle P\rangle/d\beta$ at $t=2$. Pull = (value $-$ exact)/error.}
+\label{tab:bias}
+\end{table}
+
+\section*{3\quad G2c: variance ratio and merit against the volume}
+Side runs on all stored configurations with the SMD walker at $\gamma/\sqb=1$ and the HMC-like walker, horizons
+$t\in\{1,2,3,4,6\}$. Cost: a side run to $t=2$ with 4 plain walkers takes 11.5--15.2 trajectories; a tangent step costs 1.5
+plain steps. Table~\ref{tab:g2c} and Fig.~\ref{fig:vol} give the SMD walker; the HMC-like walker and $W(1\times2)$ show the same
+picture (\texttt{g2c\_table.md}).
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrr|cc|cc|cc|ccc}
+\toprule
+ & & & \multicolumn{2}{c|}{walker average, $t=1$} & \multicolumn{2}{c|}{walker average, $t=2$} & \multicolumn{2}{c|}{dropped, $t=2$} & \multicolumn{3}{c}{dropped, $t=6$} \\
+ & $\beta$ & $L$ & var.\ ratio & merit & var.\ ratio & merit & var.\ ratio & bias [\%] & var.\ ratio & merit & bias [\%] \\
+\midrule
+\multicolumn{12}{l}{\emph{Volume scan at $\beta=4$}} \\
+\tabinput{tab_g2c_vol.tex}
+\midrule
+\multicolumn{12}{l}{\emph{Fixed physical size}} \\
+\tabinput{tab_g2c_phys.tex}
+\bottomrule
+\end{tabular}
+\caption{G2c, SMD walker ($\gamma/\sqb=1$), $N_w=4$. Bias = (value $-$ exact)/exact.}
+\label{tab:g2c}
+\end{table}
+
+\textbf{Walker average.} It is unbiased: against exact, $\chi^2=214$ for 210 values (3 observables, 2 walkers, 5 horizons, 7
+points), 9 beyond $2\sigma$. Its variance ratio is 2.0 to 7.8 for $t\le4$ and \emph{saturates with the volume}
+(plaquette at $t=2$: 5.3, 5.9, 6.4, 6.7 for $L=8$ to 64). At $t=2$ it is about $1.8\,N_w$ ($N_w=1,2,4$: 2.0, 3.7, 6.7 at
+$L=64$): the noise of the plain walkers dominates, and it grows with $V$ exactly as the noise of the standard estimator does.
+The merit is at most 1.4 and \emph{falls} with the volume, because an independent configuration gets cheaper
+($\tau_{\rm int}$ of the standard estimator falls from 1.65 to 0.78 trajectories) while the side run costs 4.5 ($t=1$) to 24
+($t=6$) independent configurations. It exceeds 1 in 8 of 210 cases, all for the plaquette at $t\le2$; for the Wilson loops it
+is 0.57--0.90 at $t=1$. In counted force evaluations instead of measured time the merits are 20--25\,\% lower.
+
+\textbf{Dropped.} Its variance ratio grows like $V$ at every horizon (ratio $L=64$ over $L=16$: 14.3 to 16.6 for a volume ratio
+of 16), and so does its merit, which passes 1 near $L=32$ at $t=6$. But its bias does not depend on the volume and decays only
+by about a factor 2 per unit of $t$: $-24.7$, $-15.1$, $-7.1$, $-3.9$, $-1.6\,\%$ at $t=1,2,3,4,6$ for the plaquette. At
+$L=64$, $t=6$ the bias is 10 standard errors. It is beyond $2\sigma$ at every point and horizon measured, except $(2,12)$ at
+$t=6$ with the SMD walker, where the tangent has already blown up (variance ratio 0.24). So ``dropped'' is the only
+estimator here that gains with the volume, and it is not usable as it stands.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{g2c_volume_smd.png}
+\caption{G2c at $\beta=4$, SMD walker: variance ratio and merit against the volume for the walker average (top two rows) and
+for ``dropped'' (bottom two rows). One line per horizon. Open markers: value more than $2\sigma$ from exact.}
+\label{fig:vol}
+\end{figure}
+
+\input{sec_g2ab.tex}
+
+\end{document}

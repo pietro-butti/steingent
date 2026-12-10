@@ -1,0 +1,17 @@
+\section*{Summary}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Bias check:} the walker average of $d\langle P\rangle/d\beta$ agrees with exact at all seven points and both step sizes
+(28 values within $2\sigma$); the larger step size, $\varepsilon/\varepsilon_{\max}=0.370$, is high by about $0.35\,\%$ on average.
+\item \textbf{G2c, walker average:} unbiased, but its variance ratio against the standard estimator saturates with the volume
+(5.3 to 6.7 from $L=8$ to 64 at $\beta=4$) and its merit falls (1.39 to 0.88 at best). It beats the standard estimator at equal
+cost in 8 of 210 cases, all for the mean plaquette at short horizon.
+\item \textbf{G2c, dropped:} its variance ratio and merit grow like the volume, but its bias does not depend on the volume
+($-1.6\,\%$ at $T\sqb=6$, ten standard errors at $L=64$). It is not usable as it stands.
+\item \textbf{G2a:} in the window $T\sqb\in[3,6]$ the second moment of the unforced tangent grows at $\beta=2$ and 4
+($\gamma_2/\sqb\approx0.9$ to 1.6) and decays at $\beta=8$ and 16 ($-0.28$ to $-0.93$). These are windowed rates, not asymptotic
+ones; at $\beta\ge8$ the decay is not a single exponential and the two pre-registered windows measure different things.
+\item \textbf{G2b:} the growth is driven by negative curvature (plaquettes with $\cos\theta_P<0$). Removing it by hand makes
+$\gamma_2$ negative everywhere, the walkers with the largest tangent have met more of it, and its density falls from
+$7.6\,\%$ of the plaquettes at $\beta=2$ to $0.01\,\%$ at $\beta=8$.
+\item The reference table \texttt{reference/u1\_exact\_g2.md} was not available; all comparisons use my own table.
+\end{itemize}
